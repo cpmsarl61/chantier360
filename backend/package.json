@@ -1,0 +1,49 @@
+{
+  "name": "gestion-cotisations-familiales-api",
+  "version": "2.7.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "npm run db:upgrade",
+    "admin:create": "node src/create-admin.js",
+    "seed": "node src/seed.js",
+    "db:push": "prisma db push",
+    "test": "node --test test/*.test.js",
+    "db:upgrade": "npm run db:upgrade:v1 && npm run db:harden && npm run db:projects && npm run db:branding && npm run db:payment-names && npm run db:campaigns && npm run db:lifecycle",
+    "db:install": "prisma db execute --schema prisma/schema.prisma --file prisma/install.sql && npm run db:harden && npm run db:projects && npm run db:branding && npm run db:payment-names && npm run db:campaigns && npm run db:lifecycle",
+    "test:policies": "node --test test/policies.test.js",
+    "db:harden": "prisma db execute --schema prisma/schema.prisma --file prisma/hardening-v1.sql",
+    "test:offline": "node --test test/policies.test.js test/middleware-offline.test.js",
+    "db:upgrade:v1": "prisma db execute --schema prisma/schema.prisma --file prisma/upgrade-existing.sql",
+    "db:projects": "prisma db execute --schema prisma/schema.prisma --file prisma/projects-v2.sql",
+    "test:projects": "node --test test/projects-domain.test.js test/projects-service.test.js test/projects-ui.test.js test/projects-consistency.test.js test/projects-export-values.test.js",
+    "test:domain": "node --test test/policies.test.js test/projects-domain.test.js test/projects-service.test.js",
+    "db:branding": "prisma db execute --schema prisma/schema.prisma --file prisma/branding-v21.sql",
+    "test:branding": "node --test test/family-branding.test.js test/family-settings.test.js test/family-layout.test.js test/family-exports.test.js test/family-ui.test.js",
+    "test:years": "node --test test/campaigns.test.js test/campaign-projects.test.js test/campaign-ui.test.js test/unique-errors.test.js",
+    "db:payment-names": "prisma db execute --file prisma/payment-names-v22.sql --schema prisma/schema.prisma",
+    "db:campaigns": "prisma db execute --file prisma/campaigns-v23.sql --schema prisma/schema.prisma",
+    "db:lifecycle": "prisma db execute --file prisma/lifecycle-v24.sql --schema prisma/schema.prisma",
+    "test:payroll": "node --test test/payroll-expenses.test.js test/payroll-ui.test.js",
+    "test:execution": "node --test test/execution-workforce.test.js test/execution-workforce-ui.test.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.10.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.25.67",
+    "pdfkit": "^0.16.0",
+    "exceljs": "^4.4.0",
+    "bcryptjs": "^3.0.3"
+  },
+  "devDependencies": {
+    "prisma": "^6.10.1"
+  }
+}
