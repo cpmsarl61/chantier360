@@ -2626,6 +2626,67 @@
       (isEdit ? '<div class="flex gap-3 pt-1"><button type="button" id="btnArchiveInModal" class="text-xs font-semibold text-amber-700 hover:underline">' + (p.status === 'Archivé' ? 'Désarchiver' : 'Archiver ce chantier') + '</button><button type="button" id="btnDeleteInModal" class="text-xs font-semibold text-rose-600 hover:underline">Supprimer ce chantier</button></div>' : ''),
       v => {
         v.budget = Number(v.budget);
+
+        const scIncludeBuildings = Boolean(v.sc_includeBuildings);
+        const scBuildingCount = Math.max(0, Number(v.sc_buildingCount) || 0);
+        const scIncludeRoads = Boolean(v.sc_includeRoads);
+        const scBuildings = scIncludeBuildings ? Array.from({ length: scBuildingCount }).map((_, idx) => ({
+          id: "b-" + Date.now() + "-" + (idx + 1),
+          name: scBuildingCount === 1 ? (v.name || "Bâtiment 1") : ("Bâtiment " + (idx + 1)),
+          category: v.sc_buildingType || "RESIDENTIAL",
+          floors: Math.max(1, Number(v.sc_buildingFloors) || 1),
+          width: Math.max(2, Number(v.sc_buildingWidth) || 12),
+          depth: Math.max(2, Number(v.sc_buildingDepth) || 9),
+          height: 3.4,
+          x: (Number(v.sc_buildingX) || 0) + idx * ((Number(v.sc_buildingWidth) || 12) + 4),
+          z: Number(v.sc_buildingZ) || 0,
+          rotationDeg: Number(v.sc_buildingRot) || 0,
+        })) : [];
+        const scRoads = scIncludeRoads ? [{
+          id: "r-" + Date.now() + "-1",
+          name: (v.name || "Route") + " (Voirie)",
+          length: Math.max(5, Number(v.sc_roadLength) || 120),
+          width: Math.max(2, Number(v.sc_roadWidth) || 7),
+          surface: v.sc_roadSurface || "ASPHALT",
+          x: Number(v.sc_roadX) || 0,
+          z: Number(v.sc_roadZ) || 0,
+          rotationDeg: Number(v.sc_roadRot) || 0,
+          hasBridge: Boolean(v.sc_hasBridge),
+          bridgeCount: Math.max(1, Number(v.sc_bridgeCount) || 1),
+          bridgeType: v.sc_bridgeType || "BEAM",
+          bridgeCrossing: (v.sc_bridgeCrossing || "Cours d'eau").trim(),
+          bridgePosition: 50,
+          intersectionType: v.sc_intersectionType || "NONE",
+          intersectionCount: Number(v.sc_intersectionCount) || 0,
+          intersectionPosition: 60,
+        }] : [];
+        const scOtherComponents = v.sc_otherKind ? [{
+          id: "c-" + Date.now() + "-1",
+          label: (v.sc_otherLabel || "Composant").trim(),
+          kind: v.sc_otherKind,
+          width: Math.max(1, Number(v.sc_otherWidth) || 20),
+          depth: 1.2,
+          x: Number(v.sc_otherX) || 0,
+          z: 10,
+          details: (v.sc_lotissement || v.sc_parcelNumber) ? [v.sc_lotissement, v.sc_parcelNumber].filter(Boolean).join(" · ") : "",
+        }] : [];
+        const builtSiteConfig = {
+          lotissement: (v.sc_lotissement || "").trim(),
+          parcelNumber: (v.sc_parcelNumber || "").trim(),
+          parcelWidth: Math.max(5, Number(v.sc_parcelWidth) || 30),
+          parcelDepth: Math.max(5, Number(v.sc_parcelDepth) || 20),
+          includeBuildings: scIncludeBuildings,
+          buildings: scBuildings,
+          includeRoads: scIncludeRoads,
+          roads: scRoads,
+          otherComponents: scOtherComponents,
+        };
+        v.siteConfig = builtSiteConfig;
+        if (builtSiteConfig.lotissement || builtSiteConfig.parcelNumber) {
+          const refFonciere = [builtSiteConfig.lotissement && ("Lot. " + builtSiteConfig.lotissement), builtSiteConfig.parcelNumber && ("Parcelle " + builtSiteConfig.parcelNumber)].filter(Boolean).join(", ");
+          v.location = [v.location, refFonciere].filter(Boolean).join(" — ");
+        }
+
         if (isEdit) {
           Object.assign(p, v);
           if (cloudState.session && cloudState.space) syncProjectToCloud(p);
@@ -2656,6 +2717,7 @@
           }
 
           getCompany().projects.push({
+            siteConfig: v.siteConfig,
             ...v, id: 'p_' + Date.now(), floors, startDate: TODAY_ISO, endDate: '2027-06-30',
             zones,
             tasks: buildDefaultTasksForType(v.type, mainZoneName),
