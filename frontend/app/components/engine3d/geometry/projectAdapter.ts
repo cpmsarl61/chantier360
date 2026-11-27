@@ -553,7 +553,7 @@ function buildResidentialBuilding3D(
     [-7.7, -5.7], [7.7, -5.7], [7.7, 5.7], [-7.7, 5.7],
   ];
 
-  return {
+  return applySiteConfigToModel({
     id: project.id,
     projectName: project.name,
     location: project.location || 'Conakry, Guinée',
@@ -740,5 +740,5 @@ function buildResidentialBuilding3D(
         activeStage: 'gros_oeuvre',
       },
     ],
-  };
+  }, project);
 }

@@ -424,6 +424,22 @@ export function Chantier360Viewport({
                 <boxGeometry args={[rLen, 0.08, rWid]} />
                 <meshStandardMaterial color={surfColor} roughness={0.9} />
               </mesh>
+              <mesh position={[0, 0.045, 0]} receiveShadow>
+                <boxGeometry args={[rLen, 0.015, rWid]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.6} transparent opacity={0.14} />
+              </mesh>
+              <mesh key="road-center-line" position={[0, 0.05, 0]} receiveShadow>
+                <boxGeometry args={[rLen * 0.92, 0.02, Math.max(0.12, rWid * 0.04)]} />
+                <meshStandardMaterial color="#facc15" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, 0.06, rWid / 2 + 0.15]} receiveShadow>
+                <boxGeometry args={[rLen, 0.12, 0.3]} />
+                <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
+              </mesh>
+              <mesh position={[0, 0.06, -(rWid / 2 + 0.15)]} receiveShadow>
+                <boxGeometry args={[rLen, 0.12, 0.3]} />
+                <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
+              </mesh>
               {r.intersectionType && r.intersectionType !== "NONE" && Array.from({ length: Math.max(1, Number(r.intersectionCount || 1)) }).map((_, idx) => {
                 const offsetX = -rLen / 2 + ((idx + 1) * rLen) / (Math.max(1, Number(r.intersectionCount || 1)) + 1);
                 return r.intersectionType === "ROUNDABOUT" ? (
@@ -452,6 +468,14 @@ export function Chantier360Viewport({
                     <mesh castShadow receiveShadow>
                       <boxGeometry args={[span, 0.35, rWid + 1.2]} />
                       <meshStandardMaterial color="#64748b" roughness={0.8} />
+                    </mesh>
+                    <mesh position={[0, 0.25, (rWid + 1.2) / 2 - 0.1]} castShadow>
+                      <boxGeometry args={[span, 0.18, 0.15]} />
+                      <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+                    </mesh>
+                    <mesh position={[0, 0.25, -((rWid + 1.2) / 2 - 0.1)]} castShadow>
+                      <boxGeometry args={[span, 0.18, 0.15]} />
+                      <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
                     </mesh>
                     {[-span * 0.35, span * 0.35].map((px, pIdx) => (
                       <mesh key={"pil-" + pIdx} position={[px, -0.5, 0]} castShadow receiveShadow>
