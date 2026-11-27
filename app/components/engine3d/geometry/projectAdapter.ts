@@ -34,6 +34,70 @@ function resolveVarianceStatus(
   return 'in_progress_ok';
 }
 
+
+function applySiteConfigToModel(rawModel: any, project: any) {
+  const siteCfg = project?.siteConfig || null;
+  if (!siteCfg) return { ...rawModel, siteConfig: null };
+  let levels = Array.isArray(rawModel.levels) ? rawModel.levels : [];
+  let equipments = Array.isArray(rawModel.equipments) ? rawModel.equipments : [];
+  if (siteCfg.includeBuildings === false) {
+    levels = [];
+    equipments = [];
+  } else if (Array.isArray(siteCfg.buildings) && siteCfg.buildings.length > 0) {
+    const nextLevels: any[] = [];
+    for (const b of siteCfg.buildings) {
+      const bw = Math.max(2, Number(b.width || 10));
+      const bd = Math.max(2, Number(b.depth || 8));
+      const bh = Math.max(2.4, Number(b.height || 3.2));
+      const floors = Math.max(1, Number(b.floors || 1));
+      const ox = Number(b.x || 0);
+      const oz = Number(b.z || 0);
+      const hw = bw / 2;
+      const hd = bd / 2;
+      for (let f = 0; f < floors; f++) {
+        const elev = f * (bh + 0.25);
+        nextLevels.push({
+          id: (b.id || "bld") + "-lvl-" + f,
+          name: (b.name || "Bâtiment") + " · Niv " + (f + 1),
+          elevation: elev,
+          height: bh,
+          slabThickness: 0.22,
+          slabPolygon: [
+            [ox - hw - 0.3, oz - hd - 0.3],
+            [ox + hw + 0.3, oz - hd - 0.3],
+            [ox + hw + 0.3, oz + hd + 0.3],
+            [ox - hw - 0.3, oz + hd + 0.3],
+          ],
+          slabProgress: 100,
+          slabBim4d5d: rawModel.levels?.[0]?.slabBim4d5d,
+          columns: [],
+          walls: [
+            { id: b.id + "-wn-" + f, name: b.name + " · Nord", start: [ox - hw, oz - hd], end: [ox + hw, oz - hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+            { id: b.id + "-ws-" + f, name: b.name + " · Sud", start: [ox - hw, oz + hd], end: [ox + hw, oz + hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+            { id: b.id + "-wo-" + f, name: b.name + " · Ouest", start: [ox - hw, oz - hd], end: [ox - hw, oz + hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+            { id: b.id + "-we-" + f, name: b.name + " · Est", start: [ox + hw, oz - hd], end: [ox + hw, oz + hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+          ],
+          rooms: [
+            {
+              id: b.id + "-rm-" + f,
+              name: b.name + (floors > 1 ? " (Niv " + (f + 1) + ")" : ""),
+              category: b.category === "LOGISTICS" ? "stockage" : "bureau",
+              polygon: [[ox - hw + 0.4, oz - hd + 0.4], [ox + hw - 0.4, oz - hd + 0.4], [ox + hw - 0.4, oz + hd - 0.4], [ox - hw + 0.4, oz + hd - 0.4]],
+              floorMaterial: "concrete_screed",
+              ceilingHeight: bh,
+              stage: "finitions",
+              progress: 100,
+              bim4d5d: rawModel.levels?.[0]?.slabBim4d5d,
+            },
+          ],
+        });
+      }
+    }
+    levels = nextLevels;
+  }
+  return { ...rawModel, levels, equipments, siteConfig: siteCfg };
+}
+
 export function buildProject3DModel(
   project: Project,
   overrideProgress?: number,
@@ -106,6 +170,7 @@ export function buildProject3DModel(
       earnedValueGNF,
       plannedCostGNF
     );
+  const finalModel = { ...model, siteConfig: siteCfg };
 
     return {
       progress: actualProgress,
@@ -135,7 +200,10 @@ export function buildProject3DModel(
     `${project.name} ${project.type} ${project.description}`.toLowerCase().includes('entrepôt') ||
     project.type === 'BUSINESS';
 
-  const model = isLogisticsOrCommercial
+  
+  const siteCfg = (project as any).siteConfig || null;
+
+const model = isLogisticsOrCommercial
     ? buildLogisticsBuilding3D(project, globalProgress, plannedProgressAtDate, inspectionDate, buildPhase4D5D)
     : buildResidentialBuilding3D(project, globalProgress, plannedProgressAtDate, inspectionDate, buildPhase4D5D);
 
