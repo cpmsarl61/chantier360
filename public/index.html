@@ -2702,7 +2702,7 @@
             </select>
           </label>
           <label class="flex flex-col gap-1 font-semibold text-slate-700">Nb ponts / Pos (m)<input name="sc_bridgeCount" type="number" min="1" max="20" value="' + esc((p.siteConfig && p.siteConfig.roads && p.siteConfig.roads[0] && p.siteConfig.roads[0].bridgeCount) || 1) + '" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>
-          <label class="flex flex-col gap-1 font-semibold text-slate-700">Franchissement sur<input name="sc_bridgeCrossing" type="text" value="' + esc((p.siteConfig && p.siteConfig.roads && p.siteConfig.roads[0] && p.siteConfig.roads[0].bridgeCrossing) || 'Cours d'eau') + '" placeholder="Cours d'eau, ravin, voie..." class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>
+          <label class="flex flex-col gap-1 font-semibold text-slate-700">Franchissement sur<input name="sc_bridgeCrossing" type="text" value="' + esc((p.siteConfig && p.siteConfig.roads && p.siteConfig.roads[0] && p.siteConfig.roads[0].bridgeCrossing) || 'Cours d\x27eau') + '" placeholder="Cours d'eau, ravin, voie..." class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>
         </div>
       </div>
       <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
@@ -2753,7 +2753,7 @@
           hasBridge: Boolean(v.sc_hasBridge),
           bridgeCount: Math.max(1, Number(v.sc_bridgeCount) || 1),
           bridgeType: v.sc_bridgeType || "BEAM",
-          bridgeCrossing: (v.sc_bridgeCrossing || "Cours d'eau").trim(),
+          bridgeCrossing: (v.sc_bridgeCrossing || "Cours d\x27eau").trim(),
           bridgePosition: 50,
           intersectionType: v.sc_intersectionType || "NONE",
           intersectionCount: Number(v.sc_intersectionCount) || 0,
@@ -2813,7 +2813,7 @@
           hasBridge: Boolean(v.sc_hasBridge),
           bridgeCount: Math.max(1, Number(v.sc_bridgeCount) || 1),
           bridgeType: v.sc_bridgeType || "BEAM",
-          bridgeCrossing: (v.sc_bridgeCrossing || "Cours d'eau").trim(),
+          bridgeCrossing: (v.sc_bridgeCrossing || "Cours d\x27eau").trim(),
           bridgePosition: 50,
           intersectionType: v.sc_intersectionType || "NONE",
           intersectionCount: Number(v.sc_intersectionCount) || 0,
