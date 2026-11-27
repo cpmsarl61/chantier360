@@ -10,15 +10,28 @@ export function Dialog({title,children,onClose}:{title:string;children:ReactNode
 }
 
 const defaultSiteConfig = (type: string): SiteConfiguration => {
-  const isRoad = type === 'INFRASTRUCTURE' || type === 'ROAD';
+  const isBuildingType = type !== "INFRASTRUCTURE" && type !== "ROAD";
   return {
-    lotissement: '',
-    parcelNumber: '',
+    lotissement: "",
+    parcelNumber: "",
     parcelAreaM2: 600,
     parcelWidth: 30,
     parcelDepth: 20,
-    includeBuildings: !isRoad,
-    buildings: !isRoad ? [{ id: 'b-1', name: 'Bâtiment 1', category: type === 'BUSINESS' ? 'LOGISTICS' : 'RESIDENTIAL', floors: 1, width: 12, depth: 9, height: 3.4, x: 0, z: 0, rotationDeg: 0 }] : [],
+    includeBuildings: isBuildingType,
+    buildings: isBuildingType
+      ? [{
+          id: "b-1",
+          name: "Bâtiment 1",
+          category: type === "BUSINESS" ? "LOGISTICS" : "RESIDENTIAL",
+          floors: 1,
+          width: 12,
+          depth: 9,
+          height: 3.4,
+          x: 0,
+          z: 0,
+          rotationDeg: 0,
+        }]
+      : [],
     includeRoads: false,
     roads: [],
     otherComponents: [],
@@ -111,8 +124,9 @@ export function ProjectForm({initial,busy,error,onSubmit,onClose}:{initial?:Proj
            <label><input type="checkbox" checked={r.hasBridge} onChange={e=>updateRoad(r.id,{hasBridge:e.target.checked})}/> Pont / Ouvrage</label>
            {r.hasBridge && <>
              <label>Nb ponts<input type="number" min={1} max={20} value={r.bridgeCount} onChange={e=>updateRoad(r.id,{bridgeCount:Math.max(1,Number(e.target.value)||1)})}/></label>
-             <label>Type pont<select value={r.bridgeType} onChange={e=>updateRoad(r.id,{bridgeType:e.target.value as any})}><option value="BEAM">Pont à poutres</option><option value="SLAB">Pont dalle</option><option value="BOX_CULVERT">Dalot / Cadre</option><option value="ARCH">Pont en arc</option></select></label>
-             <label>Franchissement sur<input value={r.bridgeCrossing} onChange={e=>updateRoad(r.id,{bridgeCrossing:e.target.value})} placeholder="Cours d\x27eau, ravin, voie..."/></label>
+             <label>Type pont<select value={r.bridgeType} onChange={e=>updateRoad(r.id,{bridgeType:e.target.value as any})}><option value="BEAM">Pont à poutres</option><option value="SLAB">Pont dalle</option><option value="BOX_CULVERT">Dalot / Cadre</option><option value="ARCH">Pont en arc</option><option value="TRUSS">Pont treillis / métallique</option></select></label>
+             <label>Franchissement sur<input value={r.bridgeCrossing} onChange={e=>updateRoad(r.id,{bridgeCrossing:e.target.value})} placeholder="Cours d'eau, ravin, voie, vallée..."/></label>
+             <label>Pos. pont (m)<input type="number" min={0} step={1} value={r.bridgePosition??50} onChange={e=>updateRoad(r.id,{bridgePosition:Number(e.target.value)||0})}/></label>
            </>}
            <button type="button" className="pj-btn" onClick={()=>removeRoad(r.id)} style={{ alignSelf: 'end' }}>Supprimer #{i+1}</button>
          </div>
