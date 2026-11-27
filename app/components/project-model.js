@@ -44,7 +44,8 @@ export function fail(message,status=409){throw Object.assign(new Error(message),
 export function validDate(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;}
 export function sum(values){const n=values.reduce((a,b)=>a+Number(b||0),0);if(!Number.isSafeInteger(n))fail('Total monétaire hors de la plage entière sûre.');return n;}
 export function lineAmount(e){const n=Math.round(e.quantity*e.unitPrice);if(!Number.isSafeInteger(n)||n<0||n>MAX_MONEY)fail('Montant de ligne hors limite.');return n;}
-export function normalizeWorkspace(w){return {...blankWorkspace(),...w};}
+export function normalizeWorkspace(w){
+ const sc = w && typeof w === 'object' && w.siteConfig ? w.siteConfig : undefined;return (sc ? { ...({...blankWorkspace(),...w}), siteConfig: sc } : {...blankWorkspace(),...w});}
 export function blankWorkspace(){return Object.fromEntries(Object.keys(MODULES).map(k=>[k,[]]));}
 export function parseEntry(kind,input){
  const mod=Object.hasOwn(MODULES,kind)?MODULES[kind]:null;if(!mod)fail('Module inconnu.',400);
