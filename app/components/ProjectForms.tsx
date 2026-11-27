@@ -19,8 +19,8 @@ const defaultSiteConfig = (type: string): SiteConfiguration => {
     parcelDepth: 20,
     includeBuildings: !isRoad,
     buildings: !isRoad ? [{ id: 'b-1', name: 'Bâtiment 1', category: type === 'BUSINESS' ? 'LOGISTICS' : 'RESIDENTIAL', floors: 1, width: 12, depth: 9, height: 3.4, x: 0, z: 0, rotationDeg: 0 }] : [],
-    includeRoads: isRoad,
-    roads: isRoad ? [{ id: 'r-1', name: 'Tronçon principal', length: 120, width: 7, surface: 'ASPHALT', x: 0, z: 0, rotationDeg: 0, hasBridge: false, bridgeCount: 0, bridgeType: 'BEAM', bridgeCrossing: 'Cours d\x27eau', bridgePosition: 50, intersectionType: 'NONE', intersectionCount: 0, intersectionPosition: 60 }] : [],
+    includeRoads: false,
+    roads: [],
     otherComponents: [],
   };
 };
@@ -104,8 +104,10 @@ export function ProjectForm({initial,busy,error,onSubmit,onClose}:{initial?:Proj
            <label>Revêtement<select value={r.surface} onChange={e=>updateRoad(r.id,{surface:e.target.value as any})}><option value="ASPHALT">Bitume / Enrobé</option><option value="CONCRETE">Béton armé</option><option value="LATERITE">Latérite compactée</option><option value="PAVED">Pavés</option></select></label>
            <label>Position X (m)<input type="number" step={1} value={r.x} onChange={e=>updateRoad(r.id,{x:Number(e.target.value)||0})}/></label>
            <label>Position Z (m)<input type="number" step={1} value={r.z} onChange={e=>updateRoad(r.id,{z:Number(e.target.value)||0})}/></label>
+           <label>Orientation (°)<input type="number" step={5} value={r.rotationDeg||0} onChange={e=>updateRoad(r.id,{rotationDeg:Number(e.target.value)||0})}/></label>
            <label>Carrefour<select value={r.intersectionType} onChange={e=>updateRoad(r.id,{intersectionType:e.target.value as any})}><option value="NONE">Aucun</option><option value="ROUNDABOUT">Rond-point</option><option value="CROSS">Carrefour en croix</option><option value="T_JUNCTION">Carrefour en T</option></select></label>
            <label>Nb carrefours<input type="number" min={0} max={20} value={r.intersectionCount} onChange={e=>updateRoad(r.id,{intersectionCount:Number(e.target.value)||0})}/></label>
+           {r.intersectionType !== "NONE" && <label>Pos. carrefour (m)<input type="number" min={0} step={1} value={r.intersectionPosition??60} onChange={e=>updateRoad(r.id,{intersectionPosition:Number(e.target.value)||0})}/></label>}
            <label><input type="checkbox" checked={r.hasBridge} onChange={e=>updateRoad(r.id,{hasBridge:e.target.checked})}/> Pont / Ouvrage</label>
            {r.hasBridge && <>
              <label>Nb ponts<input type="number" min={1} max={20} value={r.bridgeCount} onChange={e=>updateRoad(r.id,{bridgeCount:Math.max(1,Number(e.target.value)||1)})}/></label>
@@ -130,6 +132,7 @@ export function ProjectForm({initial,busy,error,onSubmit,onClose}:{initial?:Proj
            <label>Largeur (m)<input type="number" min={0.2} step={0.2} value={c.depth} onChange={e=>updateOther(c.id,{depth:Number(e.target.value)||1})}/></label>
            <label>Position X<input type="number" value={c.x} onChange={e=>updateOther(c.id,{x:Number(e.target.value)||0})}/></label>
            <label>Position Z<input type="number" value={c.z} onChange={e=>updateOther(c.id,{z:Number(e.target.value)||0})}/></label>
+           <label>Détails<input value={c.details||""} onChange={e=>updateOther(c.id,{details:e.target.value})} placeholder="Précision ouvrage..."/></label>
            <button type="button" className="pj-btn" onClick={()=>removeOther(c.id)} style={{ alignSelf: 'end' }}>Retirer #{i+1}</button>
          </div>
        ))}
