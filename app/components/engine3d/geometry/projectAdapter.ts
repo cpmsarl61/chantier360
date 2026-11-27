@@ -54,6 +54,15 @@ function applySiteConfigToModel(rawModel: any, project: any) {
       const oz = Number(b.z || 0);
       const hw = bw / 2;
       const hd = bd / 2;
+      const rotRad = (Number(b.rotationDeg || 0) * Math.PI) / 180;
+      const cosR = Math.cos(rotRad);
+      const sinR = Math.sin(rotRad);
+      const rotPt = (px: number, pz: number): [number, number] => {
+        const dx = px - ox;
+        const dz = pz - oz;
+        return [ox + dx * cosR - dz * sinR, oz + dx * sinR + dz * cosR];
+      };
+
       for (let f = 0; f < floors; f++) {
         const elev = f * (bh + 0.25);
         nextLevels.push({
@@ -63,26 +72,26 @@ function applySiteConfigToModel(rawModel: any, project: any) {
           height: bh,
           slabThickness: 0.22,
           slabPolygon: [
-            [ox - hw - 0.3, oz - hd - 0.3],
-            [ox + hw + 0.3, oz - hd - 0.3],
-            [ox + hw + 0.3, oz + hd + 0.3],
-            [ox - hw - 0.3, oz + hd + 0.3],
+            rotPt(ox - hw - 0.3, oz - hd - 0.3),
+            rotPt(ox + hw + 0.3, oz - hd - 0.3),
+            rotPt(ox + hw + 0.3, oz + hd + 0.3),
+            rotPt(ox - hw - 0.3, oz + hd + 0.3),
           ],
           slabProgress: 100,
           slabBim4d5d: rawModel.levels?.[0]?.slabBim4d5d,
           columns: [],
           walls: [
-            { id: b.id + "-wn-" + f, name: b.name + " · Nord", start: [ox - hw, oz - hd], end: [ox + hw, oz - hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
-            { id: b.id + "-ws-" + f, name: b.name + " · Sud", start: [ox - hw, oz + hd], end: [ox + hw, oz + hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
-            { id: b.id + "-wo-" + f, name: b.name + " · Ouest", start: [ox - hw, oz - hd], end: [ox - hw, oz + hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
-            { id: b.id + "-we-" + f, name: b.name + " · Est", start: [ox + hw, oz - hd], end: [ox + hw, oz + hd], thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+            { id: b.id + "-wn-" + f, name: b.name + " · Nord", start: rotPt(ox - hw, oz - hd), end: rotPt(ox + hw, oz - hd), thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+            { id: b.id + "-ws-" + f, name: b.name + " · Sud", start: rotPt(ox - hw, oz + hd), end: rotPt(ox + hw, oz + hd), thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+            { id: b.id + "-wo-" + f, name: b.name + " · Ouest", start: rotPt(ox - hw, oz - hd), end: rotPt(ox - hw, oz + hd), thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
+            { id: b.id + "-we-" + f, name: b.name + " · Est", start: rotPt(ox + hw, oz - hd), end: rotPt(ox + hw, oz + hd), thickness: 0.25, height: bh, material: b.category === "LOGISTICS" ? "sandwich_panel" : "concrete_block", stage: "gros_oeuvre", progress: 100, bim4d5d: rawModel.levels?.[0]?.slabBim4d5d },
           ],
           rooms: [
             {
               id: b.id + "-rm-" + f,
               name: b.name + (floors > 1 ? " (Niv " + (f + 1) + ")" : ""),
               category: b.category === "LOGISTICS" ? "stockage" : "bureau",
-              polygon: [[ox - hw + 0.4, oz - hd + 0.4], [ox + hw - 0.4, oz - hd + 0.4], [ox + hw - 0.4, oz + hd - 0.4], [ox - hw + 0.4, oz + hd - 0.4]],
+              polygon: [rotPt(ox - hw + 0.4, oz - hd + 0.4), rotPt(ox + hw - 0.4, oz - hd + 0.4), rotPt(ox + hw - 0.4, oz + hd - 0.4), rotPt(ox - hw + 0.4, oz + hd - 0.4)],
               floorMaterial: "concrete_screed",
               ceilingHeight: bh,
               stage: "finitions",
