@@ -41,7 +41,7 @@ export function MachineryMesh({
       </mesh>
 
       {showLabels && (
-        <Html position={[0, 3.1, 0]} center distanceFactor={25}>
+        <Html position={[0, 3.1, 0]} center distanceFactor={25} style={{ pointerEvents: "none" }}>
           <div className="px-2 py-1 rounded bg-slate-900/90 text-amber-300 text-[11px] font-medium whitespace-nowrap border border-amber-500/40 shadow">
             {equipment.label}
           </div>

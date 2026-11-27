@@ -538,7 +538,7 @@ export function Chantier360Viewport({
                         }}
                       />
                       {showRoomLabels && (
-                        <Html position={[cx, level.elevation + 1.4, cz]} center distanceFactor={22}>
+                        <Html position={[cx, level.elevation + 1.4, cz]} center distanceFactor={22} style={{ pointerEvents: "none" }}>
                           <div
                             style={{
                               background: 'rgba(15, 23, 42, 0.88)',
