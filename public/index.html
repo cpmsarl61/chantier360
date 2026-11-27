@@ -257,7 +257,59 @@
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <form id="modalForm" class="flex flex-col gap-3.5"></form>
+      <form id="modalForm" class="flex flex-col gap-3.5">
+      <fieldset id="siteConfigFieldset" class="border border-slate-200 rounded-xl p-3.5 mt-3 space-y-3 bg-slate-50/70">
+        <legend class="text-xs font-bold uppercase tracking-wide text-slate-700 px-1.5">Lotissement, parcelle, bâtiments, voirie &amp; composants</legend>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+          <label class="text-xs font-medium text-slate-700 flex flex-col gap-1">
+            Lotissement
+            <input id="scLotissement" type="text" placeholder="Ex. Lotissement Kipé / Boké" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"/>
+          </label>
+          <label class="text-xs font-medium text-slate-700 flex flex-col gap-1">
+            N° de parcelle
+            <input id="scParcelNumber" type="text" placeholder="Ex. Parcelle 142, Îlot 8" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"/>
+          </label>
+          <label class="text-xs font-medium text-slate-700 flex flex-col gap-1">
+            Largeur emprise (m)
+            <input id="scParcelWidth" type="number" min="5" step="1" value="30" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"/>
+          </label>
+          <label class="text-xs font-medium text-slate-700 flex flex-col gap-1">
+            Profondeur emprise (m)
+            <input id="scParcelDepth" type="number" min="5" step="1" value="20" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"/>
+          </label>
+        </div>
+
+        <div class="border-t border-slate-200 pt-2.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+              <input id="scIncludeBuildings" type="checkbox" checked class="rounded border-slate-300"/>
+              <span>Bâtiments (<span id="scBuildingCount">0</span>)</span>
+            </label>
+            <button type="button" id="btnAddSiteBuilding" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-white hover:bg-slate-700">+ Ajouter un bâtiment</button>
+          </div>
+          <div id="scBuildingsList" class="space-y-2"></div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-2.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+              <input id="scIncludeRoads" type="checkbox" class="rounded border-slate-300"/>
+              <span>Routes / Voirie (<span id="scRoadCount">0</span>) — décochée par défaut</span>
+            </label>
+            <button type="button" id="btnAddSiteRoad" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-white hover:bg-slate-700">+ Ajouter une route</button>
+          </div>
+          <div id="scRoadsList" class="space-y-2"></div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-2.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-800">Autres composants (<span id="scOtherCount">0</span>)</span>
+            <button type="button" id="btnAddSiteOther" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-white hover:bg-slate-700">+ Ajouter un composant</button>
+          </div>
+          <div id="scOthersList" class="space-y-2"></div>
+        </div>
+      </fieldset>
+</form>
     </div>
   </div>
 
@@ -3172,6 +3224,165 @@
 
     renderAll();
   };
+  </script>
+
+  <script>
+  (function() {
+    let draftSiteConfig = {
+      lotissement: "",
+      parcelNumber: "",
+      parcelWidth: 30,
+      parcelDepth: 20,
+      includeBuildings: true,
+      buildings: [],
+      includeRoads: false,
+      roads: [],
+      otherComponents: []
+    };
+
+    function syncCounts() {
+      const bEl = document.getElementById("scBuildingCount");
+      const rEl = document.getElementById("scRoadCount");
+      const oEl = document.getElementById("scOtherCount");
+      if (bEl) bEl.textContent = String(draftSiteConfig.buildings.length);
+      if (rEl) rEl.textContent = String(draftSiteConfig.roads.length);
+      if (oEl) oEl.textContent = String(draftSiteConfig.otherComponents.length);
+    }
+
+    function renderSiteConfigLists() {
+      syncCounts();
+      const bList = document.getElementById("scBuildingsList");
+      if (bList) {
+        bList.innerHTML = draftSiteConfig.buildings.map((b, i) => `
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-9 gap-2 p-2.5 rounded-lg border border-slate-200 bg-white items-end">
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Nom<input type="text" value="${(b.name||"").replace(/"/g,"&quot;")}" oninput="window.__updateScBuilding(${i},'name',this.value)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Type<select onchange="window.__updateScBuilding(${i},'category',this.value)" class="border rounded px-1.5 py-1 text-xs"><option value="RESIDENTIAL" ${b.category==="RESIDENTIAL"?"selected":""}>Résidentiel / Villa</option><option value="COMMERCIAL" ${b.category==="COMMERCIAL"?"selected":""}>Commercial / Bureau</option><option value="LOGISTICS" ${b.category==="LOGISTICS"?"selected":""}>Entrepôt / Hangar</option><option value="INDUSTRIAL" ${b.category==="INDUSTRIAL"?"selected":""}>Industriel / Atelier</option><option value="PUBLIC" ${b.category==="PUBLIC"?"selected":""}>Équipement public</option></select></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Niveaux<input type="number" min="1" max="40" value="${b.floors||1}" oninput="window.__updateScBuilding(${i},'floors',Math.max(1,Number(this.value)||1))" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Long. (m)<input type="number" min="2" step="0.5" value="${b.width||10}" oninput="window.__updateScBuilding(${i},'width',Number(this.value)||10)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Larg. (m)<input type="number" min="2" step="0.5" value="${b.depth||8}" oninput="window.__updateScBuilding(${i},'depth',Number(this.value)||8)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. X (m)<input type="number" step="0.5" value="${b.x||0}" oninput="window.__updateScBuilding(${i},'x',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. Z (m)<input type="number" step="0.5" value="${b.z||0}" oninput="window.__updateScBuilding(${i},'z',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Orient. (°)<input type="number" step="5" value="${b.rotationDeg||0}" oninput="window.__updateScBuilding(${i},'rotationDeg',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+            <button type="button" onclick="window.__removeScBuilding(${i})" class="text-xs px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Retirer</button>
+          </div>
+        `).join("");
+      }
+
+      const rList = document.getElementById("scRoadsList");
+      if (rList) {
+        rList.innerHTML = draftSiteConfig.roads.map((r, i) => `
+          <div class="p-2.5 rounded-lg border border-slate-200 bg-white space-y-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2 items-end">
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Nom route<input type="text" value="${(r.name||"").replace(/"/g,"&quot;")}" oninput="window.__updateScRoad(${i},'name',this.value)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Longueur (m)<input type="number" min="5" step="1" value="${r.length||100}" oninput="window.__updateScRoad(${i},'length',Number(this.value)||100)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Largeur (m)<input type="number" min="2" step="0.5" value="${r.width||7}" oninput="window.__updateScRoad(${i},'width',Number(this.value)||7)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Revêtement<select onchange="window.__updateScRoad(${i},'surface',this.value)" class="border rounded px-1.5 py-1 text-xs"><option value="ASPHALT" ${r.surface==="ASPHALT"?"selected":""}>Bitume</option><option value="CONCRETE" ${r.surface==="CONCRETE"?"selected":""}>Béton</option><option value="LATERITE" ${r.surface==="LATERITE"?"selected":""}>Latérite</option><option value="PAVED" ${r.surface==="PAVED"?"selected":""}>Pavés</option></select></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. X (m)<input type="number" step="1" value="${r.x||0}" oninput="window.__updateScRoad(${i},'x',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. Z (m)<input type="number" step="1" value="${r.z||0}" oninput="window.__updateScRoad(${i},'z',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Orient. (°)<input type="number" step="5" value="${r.rotationDeg||0}" oninput="window.__updateScRoad(${i},'rotationDeg',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+              <button type="button" onclick="window.__removeScRoad(${i})" class="text-xs px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Retirer</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2 items-end pt-1 border-t border-slate-100">
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Carrefour<select onchange="window.__updateScRoad(${i},'intersectionType',this.value)" class="border rounded px-1.5 py-1 text-xs"><option value="NONE" ${r.intersectionType==="NONE"?"selected":""}>Aucun</option><option value="ROUNDABOUT" ${r.intersectionType==="ROUNDABOUT"?"selected":""}>Rond-point</option><option value="CROSS" ${r.intersectionType==="CROSS"?"selected":""}>Carrefour en croix</option><option value="T_JUNCTION" ${r.intersectionType==="T_JUNCTION"?"selected":""}>Carrefour en T</option></select></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Nb carrefours<input type="number" min="0" max="20" value="${r.intersectionCount||0}" oninput="window.__updateScRoad(${i},'intersectionCount',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. carrefour (m)<input type="number" min="0" step="1" value="${r.intersectionPosition??60}" oninput="window.__updateScRoad(${i},'intersectionPosition',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 py-1"><input type="checkbox" ${r.hasBridge?"checked":""} onchange="window.__updateScRoad(${i},'hasBridge',this.checked)"/> Pont</label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Nb ponts<input type="number" min="1" max="20" value="${r.bridgeCount||1}" oninput="window.__updateScRoad(${i},'bridgeCount',Math.max(1,Number(this.value)||1))" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Type pont<select onchange="window.__updateScRoad(${i},'bridgeType',this.value)" class="border rounded px-1.5 py-1 text-xs"><option value="BEAM" ${r.bridgeType==="BEAM"?"selected":""}>Pont à poutres</option><option value="SLAB" ${r.bridgeType==="SLAB"?"selected":""}>Pont dalle</option><option value="BOX_CULVERT" ${r.bridgeType==="BOX_CULVERT"?"selected":""}>Dalot / Cadre</option><option value="ARCH" ${r.bridgeType==="ARCH"?"selected":""}>Pont en arc</option><option value="TRUSS" ${r.bridgeType==="TRUSS"?"selected":""}>Pont treillis</option></select></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Franchissement sur<input type="text" value="${(r.bridgeCrossing||"").replace(/"/g,"&quot;")}" placeholder="Cours d'eau, ravin..." oninput="window.__updateScRoad(${i},'bridgeCrossing',this.value)" class="border rounded px-2 py-1 text-xs"/></label>
+              <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. pont (m)<input type="number" min="0" step="1" value="${r.bridgePosition??50}" oninput="window.__updateScRoad(${i},'bridgePosition',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      const oList = document.getElementById("scOthersList");
+      if (oList) {
+        oList.innerHTML = draftSiteConfig.otherComponents.map((c, i) => `
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2 p-2.5 rounded-lg border border-slate-200 bg-white items-end">
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Désignation<input type="text" value="${(c.label||"").replace(/"/g,"&quot;")}" oninput="window.__updateScOther(${i},'label',this.value)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Catégorie<select onchange="window.__updateScOther(${i},'kind',this.value)" class="border rounded px-1.5 py-1 text-xs"><option value="FENCE" ${c.kind==="FENCE"?"selected":""}>Clôture / Mur</option><option value="YARD" ${c.kind==="YARD"?"selected":""}>Aire / Plateforme</option><option value="DRAINAGE" ${c.kind==="DRAINAGE"?"selected":""}>Caniveau / Drainage</option><option value="UTILITY" ${c.kind==="UTILITY"?"selected":""}>Réseau / Forage / Énergie</option><option value="OTHER" ${c.kind==="OTHER"?"selected":""}>Autre ouvrage</option></select></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Long. (m)<input type="number" min="1" value="${c.width||10}" oninput="window.__updateScOther(${i},'width',Number(this.value)||10)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Larg. (m)<input type="number" min="0.2" step="0.2" value="${c.depth||1}" oninput="window.__updateScOther(${i},'depth',Number(this.value)||1)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. X<input type="number" value="${c.x||0}" oninput="window.__updateScOther(${i},'x',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Pos. Z<input type="number" value="${c.z||0}" oninput="window.__updateScOther(${i},'z',Number(this.value)||0)" class="border rounded px-2 py-1 text-xs"/></label>
+            <label class="text-[11px] font-medium text-slate-600 flex flex-col gap-0.5">Détails<input type="text" value="${(c.details||"").replace(/"/g,"&quot;")}" oninput="window.__updateScOther(${i},'details',this.value)" class="border rounded px-2 py-1 text-xs"/></label>
+            <button type="button" onclick="window.__removeScOther(${i})" class="text-xs px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Retirer</button>
+          </div>
+        `).join("");
+      }
+    }
+
+    window.__updateScBuilding = (i, k, v) => { draftSiteConfig.buildings[i][k] = v; };
+    window.__removeScBuilding = (i) => { draftSiteConfig.buildings.splice(i, 1); renderSiteConfigLists(); };
+    window.__updateScRoad = (i, k, v) => { draftSiteConfig.roads[i][k] = v; };
+    window.__removeScRoad = (i) => { draftSiteConfig.roads.splice(i, 1); renderSiteConfigLists(); };
+    window.__updateScOther = (i, k, v) => { draftSiteConfig.otherComponents[i][k] = v; };
+    window.__removeScOther = (i) => { draftSiteConfig.otherComponents.splice(i, 1); renderSiteConfigLists(); };
+
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      if (!t || !t.id) return;
+      if (t.id === "btnAddSiteBuilding") {
+        const idx = draftSiteConfig.buildings.length + 1;
+        draftSiteConfig.includeBuildings = true;
+        const cb = document.getElementById("scIncludeBuildings");
+        if (cb) cb.checked = true;
+        draftSiteConfig.buildings.push({ id: "b-" + Date.now() + "-" + idx, name: "Bâtiment " + idx, category: "RESIDENTIAL", floors: 1, width: 10, depth: 8, height: 3.2, x: (idx - 1) * 14, z: 0, rotationDeg: 0 });
+        renderSiteConfigLists();
+      } else if (t.id === "btnAddSiteRoad") {
+        const idx = draftSiteConfig.roads.length + 1;
+        draftSiteConfig.includeRoads = true;
+        const cb = document.getElementById("scIncludeRoads");
+        if (cb) cb.checked = true;
+        draftSiteConfig.roads.push({ id: "r-" + Date.now() + "-" + idx, name: "Route " + idx, length: 100, width: 7, surface: "ASPHALT", x: 0, z: (idx - 1) * 18, rotationDeg: 0, hasBridge: false, bridgeCount: 1, bridgeType: "BEAM", bridgeCrossing: "Cours d'eau", bridgePosition: 50, intersectionType: "NONE", intersectionCount: 1, intersectionPosition: 60 });
+        renderSiteConfigLists();
+      } else if (t.id === "btnAddSiteOther") {
+        const idx = draftSiteConfig.otherComponents.length + 1;
+        draftSiteConfig.otherComponents.push({ id: "c-" + Date.now() + "-" + idx, label: "Composant " + idx, kind: "FENCE", width: 20, depth: 0.4, x: 0, z: 12, details: "" });
+        renderSiteConfigLists();
+      } else if (t.id === "btnNewProject") {
+        draftSiteConfig = { lotissement: "", parcelNumber: "", parcelWidth: 30, parcelDepth: 20, includeBuildings: true, buildings: [], includeRoads: false, roads: [], otherComponents: [] };
+        setTimeout(() => {
+          if (document.getElementById("scLotissement")) document.getElementById("scLotissement").value = "";
+          if (document.getElementById("scParcelNumber")) document.getElementById("scParcelNumber").value = "";
+          if (document.getElementById("scParcelWidth")) document.getElementById("scParcelWidth").value = "30";
+          if (document.getElementById("scParcelDepth")) document.getElementById("scParcelDepth").value = "20";
+          const cbR = document.getElementById("scIncludeRoads");
+          if (cbR) cbR.checked = false;
+          renderSiteConfigLists();
+        }, 0);
+      }
+    });
+
+    document.addEventListener("change", (e) => {
+      const t = e.target;
+      if (!t || !t.id) return;
+      if (t.id === "scIncludeBuildings") {
+        draftSiteConfig.includeBuildings = Boolean(t.checked);
+        renderSiteConfigLists();
+      } else if (t.id === "scIncludeRoads") {
+        draftSiteConfig.includeRoads = Boolean(t.checked);
+        if (!t.checked) draftSiteConfig.roads = [];
+        renderSiteConfigLists();
+      }
+    });
+
+    document.addEventListener("submit", (e) => {
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement) || !form.querySelector("#scLotissement")) return;
+      draftSiteConfig.lotissement = (document.getElementById("scLotissement")?.value || "").trim();
+      draftSiteConfig.parcelNumber = (document.getElementById("scParcelNumber")?.value || "").trim();
+      draftSiteConfig.parcelWidth = Number(document.getElementById("scParcelWidth")?.value) || 30;
+      draftSiteConfig.parcelDepth = Number(document.getElementById("scParcelDepth")?.value) || 20;
+      draftSiteConfig.includeBuildings = Boolean(document.getElementById("scIncludeBuildings")?.checked);
+      draftSiteConfig.includeRoads = Boolean(document.getElementById("scIncludeRoads")?.checked);
+      if (!draftSiteConfig.includeRoads) draftSiteConfig.roads = [];
+      window.__lastDraftSiteConfig = JSON.parse(JSON.stringify(draftSiteConfig));
+    }, true);
+
+    renderSiteConfigLists();
+  })();
   </script>
 </body>
 </html>
