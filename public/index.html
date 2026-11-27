@@ -2571,9 +2571,116 @@
       '<div class="grid grid-cols-2 gap-2">' + inputField('country', 'Pays', p.country || 'Guinée') + inputField('location', 'Ville / Zone', p.location) + '</div>' +
       inputField('budget', 'Budget prévisionnel (GNF)', p.budget, 'number', 'min="0"') +
       selectField('status', 'Statut', ['En préparation', 'Actif', 'Suspendu', 'Terminé', 'Archivé'], p.status) +
+      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">` +
+      `<div class="font-bold text-slate-800">Localisation foncière (Lotissement &amp; Parcelle)</div>` +
+      `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Lotissement<input name="sc_lotissement" type="text" value="" placeholder="Ex. Lotissement Kipé / Boké" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">N° de parcelle<input name="sc_parcelNumber" type="text" value="" placeholder="Ex. Parcelle 142, Îlot 8" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
+      `</div>` +
+      `<div class="grid grid-cols-2 gap-2">` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Largeur emprise (m)<input name="sc_parcelWidth" type="number" min="5" step="1" value="30" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Profondeur emprise (m)<input name="sc_parcelDepth" type="number" min="5" step="1" value="20" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
+      `</div></div>` +
+      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">` +
+      `<label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer"><input type="checkbox" name="sc_includeBuildings" checked class="accent-emerald-600 w-4 h-4"> Bâtiments sur le chantier (nombre, type, dimensions, emplacement &amp; orientation)</label>` +
+      `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Nombre de bâtiments<input name="sc_buildingCount" type="number" min="0" max="30" value="1" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Type de bâtiment<select name="sc_buildingType" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="RESIDENTIAL">Résidentiel / Villa</option><option value="COMMERCIAL">Commercial / Bureau</option><option value="LOGISTICS">Entrepôt / Hangar</option><option value="INDUSTRIAL">Industriel / Atelier</option><option value="PUBLIC">Équipement public</option></select></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Niveaux / Étages<input name="sc_buildingFloors" type="number" min="1" max="40" value="1" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Longueur bâtiment (m)<input name="sc_buildingWidth" type="number" min="2" step="0.5" value="12" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Largeur bâtiment (m)<input name="sc_buildingDepth" type="number" min="2" step="0.5" value="9" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Orientation (°)<input name="sc_buildingRot" type="number" step="5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Emplacement X (m)<input name="sc_buildingX" type="number" step="0.5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Emplacement Z (m)<input name="sc_buildingZ" type="number" step="0.5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `</div></div>` +
+      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">` +
+      `<label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer"><input type="checkbox" name="sc_includeRoads"  class="accent-emerald-600 w-4 h-4"> Routes / Voirie (décochée par défaut — aucune route si non cochée)</label>` +
+      `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Longueur route (m)<input name="sc_roadLength" type="number" min="5" step="1" value="120" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Largeur route (m)<input name="sc_roadWidth" type="number" min="2" step="0.5" value="7" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Revêtement<select name="sc_roadSurface" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="ASPHALT">Bitume / Enrobé</option><option value="CONCRETE">Béton armé</option><option value="LATERITE">Latérite compactée</option><option value="PAVED">Pavés</option></select></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Orientation route (°)<input name="sc_roadRot" type="number" step="5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Position route X (m)<input name="sc_roadX" type="number" step="1" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Position route Z (m)<input name="sc_roadZ" type="number" step="1" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Carrefour / Rond-point<select name="sc_intersectionType" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="NONE">Aucun</option><option value="ROUNDABOUT">Rond-point</option><option value="CROSS">Carrefour en croix</option><option value="T_JUNCTION">Carrefour en T</option></select></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Nb carrefours<input name="sc_intersectionCount" type="number" min="0" max="20" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `</div>` +
+      `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-200 items-end">` +
+      `<label class="inline-flex items-center gap-2 font-semibold text-slate-700 py-1.5 cursor-pointer"><input type="checkbox" name="sc_hasBridge"  class="accent-emerald-600 w-4 h-4"> Présence de pont(s)</label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Type de pont<select name="sc_bridgeType" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="BEAM">Pont à poutres</option><option value="SLAB">Pont dalle</option><option value="BOX_CULVERT">Dalot / Cadre</option><option value="ARCH">Pont en arc</option><option value="TRUSS">Pont treillis</option></select></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Nb ponts<input name="sc_bridgeCount" type="number" min="1" max="20" value="1" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Franchissement sur<input name="sc_bridgeCrossing" type="text" value="Cours d'eau" placeholder="Cours d'eau, ravin, voie..." class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `</div></div>` +
+      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">` +
+      `<div class="font-bold text-slate-800">Autre composant du chantier (clôture, aire, drainage, réseau...)</div>` +
+      `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Désignation<input name="sc_otherLabel" type="text" value="" placeholder="Ex. Clôture / Caniveau" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Catégorie<select name="sc_otherKind" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="">Aucun composant</option><option value="FENCE">Clôture / Mur</option><option value="YARD">Aire / Plateforme</option><option value="DRAINAGE">Caniveau / Drainage</option><option value="UTILITY">Réseau / Forage / Énergie</option><option value="OTHER">Autre ouvrage</option></select></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Long. / Larg. (m)<input name="sc_otherWidth" type="number" min="1" step="0.5" value="20" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Pos. X (m)<input name="sc_otherX" type="number" step="0.5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
+      `</div></div>` +
       (isEdit ? '<div class="flex gap-3 pt-1"><button type="button" id="btnArchiveInModal" class="text-xs font-semibold text-amber-700 hover:underline">' + (p.status === 'Archivé' ? 'Désarchiver' : 'Archiver ce chantier') + '</button><button type="button" id="btnDeleteInModal" class="text-xs font-semibold text-rose-600 hover:underline">Supprimer ce chantier</button></div>' : ''),
       v => {
         v.budget = Number(v.budget);
+        const scIncludeBuildings = Boolean(v.sc_includeBuildings);
+        const scBuildingCount = Math.max(0, Number(v.sc_buildingCount) || 0);
+        const scIncludeRoads = Boolean(v.sc_includeRoads);
+        const scBuildings = scIncludeBuildings ? Array.from({ length: scBuildingCount }).map((_, idx) => ({
+          id: "b-" + Date.now() + "-" + (idx + 1),
+          name: scBuildingCount === 1 ? (v.name || "Bâtiment 1") : ("Bâtiment " + (idx + 1)),
+          category: v.sc_buildingType || "RESIDENTIAL",
+          floors: Math.max(1, Number(v.sc_buildingFloors) || 1),
+          width: Math.max(2, Number(v.sc_buildingWidth) || 12),
+          depth: Math.max(2, Number(v.sc_buildingDepth) || 9),
+          height: 3.4,
+          x: (Number(v.sc_buildingX) || 0) + idx * ((Number(v.sc_buildingWidth) || 12) + 4),
+          z: Number(v.sc_buildingZ) || 0,
+          rotationDeg: Number(v.sc_buildingRot) || 0
+        })) : [];
+        const scRoads = scIncludeRoads ? [{
+          id: "r-" + Date.now() + "-1",
+          name: (v.name || "Route") + " (Voirie)",
+          length: Math.max(5, Number(v.sc_roadLength) || 120),
+          width: Math.max(2, Number(v.sc_roadWidth) || 7),
+          surface: v.sc_roadSurface || "ASPHALT",
+          x: Number(v.sc_roadX) || 0,
+          z: Number(v.sc_roadZ) || 0,
+          rotationDeg: Number(v.sc_roadRot) || 0,
+          hasBridge: Boolean(v.sc_hasBridge),
+          bridgeCount: Math.max(1, Number(v.sc_bridgeCount) || 1),
+          bridgeType: v.sc_bridgeType || "BEAM",
+          bridgeCrossing: (v.sc_bridgeCrossing || "Cours d'eau").trim(),
+          bridgePosition: 50,
+          intersectionType: v.sc_intersectionType || "NONE",
+          intersectionCount: Number(v.sc_intersectionCount) || 0,
+          intersectionPosition: 60
+        }] : [];
+        const scOtherComponents = v.sc_otherKind ? [{
+          id: "c-" + Date.now() + "-1",
+          label: (v.sc_otherLabel || "Composant").trim(),
+          kind: v.sc_otherKind,
+          width: Math.max(1, Number(v.sc_otherWidth) || 20),
+          depth: 1.2,
+          x: Number(v.sc_otherX) || 0,
+          z: 10,
+          details: (v.sc_lotissement || v.sc_parcelNumber) ? [v.sc_lotissement, v.sc_parcelNumber].filter(Boolean).join(" · ") : ""
+        }] : [];
+        v.siteConfig = {
+          lotissement: (v.sc_lotissement || "").trim(),
+          parcelNumber: (v.sc_parcelNumber || "").trim(),
+          parcelWidth: Math.max(5, Number(v.sc_parcelWidth) || 30),
+          parcelDepth: Math.max(5, Number(v.sc_parcelDepth) || 20),
+          includeBuildings: scIncludeBuildings,
+          buildings: scBuildings,
+          includeRoads: scIncludeRoads,
+          roads: scRoads,
+          otherComponents: scOtherComponents
+        };
+        if (v.siteConfig.lotissement || v.siteConfig.parcelNumber) {
+          const refFonciere = [v.siteConfig.lotissement && ("Lot. " + v.siteConfig.lotissement), v.siteConfig.parcelNumber && ("Parcelle " + v.siteConfig.parcelNumber)].filter(Boolean).join(", ");
+          v.location = [v.location, refFonciere].filter(Boolean).join(" — ");
+        }
+
         if (isEdit) {
           Object.assign(p, v);
           if (cloudState.session && cloudState.space) syncProjectToCloud(p);
@@ -2604,6 +2711,7 @@
           }
 
           getCompany().projects.push({
+            siteConfig: v.siteConfig,
             ...v, id: 'p_' + Date.now(), floors, startDate: TODAY_ISO, endDate: '2027-06-30',
             zones,
             tasks: buildDefaultTasksForType(v.type, mainZoneName),
