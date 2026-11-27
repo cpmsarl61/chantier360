@@ -1,6 +1,7 @@
 "use client";
 import React, { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { buildRoofAndOpeningsGroup } from "./geometry/roofAndOpeningsBuilder";
 import { Canvas } from '@react-three/fiber';
 import {
   OrbitControls,
@@ -102,7 +103,7 @@ export function Chantier360Viewport({
   const [cutHeight, setCutHeight] = useState<number>(2.4);
   const [enableCut, setEnableCut] = useState<boolean>(false);
   const [xrayMode, setXrayMode] = useState<boolean>(false);
-  const [showRoomLabels, setShowRoomLabels] = useState<boolean>(true);
+  const [showRoomLabels, setShowRoomLabels] = useState<boolean>(false);
   const [sunHour, setSunHour] = useState<number>(14);
   const [snapGrid, setSnapGrid] = useState<boolean>(true);
   const [colorMode, setColorMode] = useState<ViewportColorMode>('pbr');
@@ -537,8 +538,8 @@ export function Chantier360Viewport({
                           });
                         }}
                       />
-                      {showRoomLabels && (
-                        <Html position={[cx, level.elevation + 1.4, cz]} center distanceFactor={22} style={{ pointerEvents: "none" }}>
+                      {selected?.id === room.id && (
+                          <Html position={[cx, level.elevation + 1.4, cz]} center distanceFactor={22} style={{ pointerEvents: "none" }}>
                           <div
                             style={{
                               background: 'rgba(15, 23, 42, 0.88)',
@@ -558,6 +559,33 @@ export function Chantier360Viewport({
                     </group>
                   );
                 })}
+
+                
+                {(() => {
+                  const maxProg = Math.max(
+                    Number(level.slabProgress ?? 0),
+                    ...(level.walls || []).map((w: any) => Number(w.progress ?? 0)),
+                    ...(level.rooms || []).map((r: any) => Number(r.progress ?? 0))
+                  );
+                  if (maxProg < 85) return null;
+                  const dims = (level.rooms || []).reduce(
+                    (acc: { w: number; d: number; h: number }, r: any) => ({
+                      w: Math.max(acc.w, Number(r.width ?? 10)),
+                      d: Math.max(acc.d, Number(r.depth ?? 8)),
+                      h: Math.max(acc.h, Number(r.ceilingHeight ?? 3.2)),
+                    }),
+                    { w: 12, d: 10, h: 3.2 }
+                  );
+                  const grp = buildRoofAndOpeningsGroup({
+                    width: dims.w,
+                    depth: dims.d,
+                    wallHeight: dims.h,
+                    progress: Math.min(1, maxProg / 100),
+                    phase: maxProg >= 99 ? "RECEPTION" : "FINITIONS",
+                  });
+                  grp.position.y = level.elevation + level.slabThickness;
+                  return <primitive object={grp} />;
+                })()}
 
                 {level.walls.map((wall) => (
                   <WallMesh
