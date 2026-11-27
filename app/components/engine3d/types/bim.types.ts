@@ -118,6 +118,7 @@ export interface BuildingLevel {
 }
 
 export interface ConstructionProject3D {
+  siteConfig?: any;
   id: string;
   projectName: string;
   location: string;

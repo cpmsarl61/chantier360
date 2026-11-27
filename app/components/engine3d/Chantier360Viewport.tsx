@@ -408,6 +408,80 @@ export function Chantier360Viewport({
       >
         <StudioLighting sunHour={sunHour} />
 
+        {project3D?.siteConfig?.includeRoads && Array.isArray(project3D?.siteConfig?.roads) && project3D?.siteConfig.roads.map((r: any) => {
+          const rLen = Math.max(5, Number(r.length || 100));
+          const rWid = Math.max(2, Number(r.width || 7));
+          const rx = Number(r.x || 0);
+          const rz = Number(r.z || 0);
+          const rotY = ((Number(r.rotationDeg || 0) * Math.PI) / 180);
+          const surfColor =
+            r.surface === "CONCRETE" ? "#94a3b8" :
+            r.surface === "LATERITE" ? "#b45309" :
+            r.surface === "PAVED" ? "#64748b" : "#1e293b";
+          return (
+            <group key={r.id} position={[rx, 0.02, rz]} rotation={[0, rotY, 0]}>
+              <mesh receiveShadow>
+                <boxGeometry args={[rLen, 0.08, rWid]} />
+                <meshStandardMaterial color={surfColor} roughness={0.9} />
+              </mesh>
+              {r.intersectionType && r.intersectionType !== "NONE" && Array.from({ length: Math.max(1, Number(r.intersectionCount || 1)) }).map((_, idx) => {
+                const offsetX = -rLen / 2 + ((idx + 1) * rLen) / (Math.max(1, Number(r.intersectionCount || 1)) + 1);
+                return r.intersectionType === "ROUNDABOUT" ? (
+                  <group key={"int-" + idx} position={[offsetX, 0.06, 0]}>
+                    <mesh receiveShadow>
+                      <cylinderGeometry args={[rWid * 1.35, rWid * 1.5, 0.16, 28]} />
+                      <meshStandardMaterial color="#475569" roughness={0.85} />
+                    </mesh>
+                    <mesh position={[0, 0.14, 0]}>
+                      <cylinderGeometry args={[rWid * 0.65, rWid * 0.75, 0.16, 24]} />
+                      <meshStandardMaterial color="#15803d" roughness={0.95} />
+                    </mesh>
+                  </group>
+                ) : (
+                  <mesh key={"int-" + idx} position={[offsetX, 0.04, 0]} receiveShadow>
+                    <boxGeometry args={[rWid * 1.4, 0.09, rWid * (r.intersectionType === "CROSS" ? 2.4 : 1.6)]} />
+                    <meshStandardMaterial color={surfColor} roughness={0.88} />
+                  </mesh>
+                );
+              })}
+              {r.hasBridge && Array.from({ length: Math.max(1, Number(r.bridgeCount || 1)) }).map((_, bIdx) => {
+                const bx = -rLen / 2 + ((bIdx + 1) * rLen) / (Math.max(1, Number(r.bridgeCount || 1)) + 1);
+                const span = Math.min(24, Math.max(8, rLen / 4));
+                return (
+                  <group key={"brg-" + bIdx} position={[bx, 0.45, 0]}>
+                    <mesh castShadow receiveShadow>
+                      <boxGeometry args={[span, 0.35, rWid + 1.2]} />
+                      <meshStandardMaterial color="#64748b" roughness={0.8} />
+                    </mesh>
+                    {[-span * 0.35, span * 0.35].map((px, pIdx) => (
+                      <mesh key={"pil-" + pIdx} position={[px, -0.5, 0]} castShadow receiveShadow>
+                        <boxGeometry args={[0.9, 1.1, rWid + 0.6]} />
+                        <meshStandardMaterial color="#475569" roughness={0.9} />
+                      </mesh>
+                    ))}
+                  </group>
+                );
+              })}
+            </group>
+          );
+        })}
+
+        {Array.isArray(project3D?.siteConfig?.otherComponents) && project3D?.siteConfig.otherComponents.map((c: any) => (
+          <mesh
+            key={c.id}
+            position={[Number(c.x || 0), 0.35, Number(c.z || 0)]}
+            castShadow
+            receiveShadow
+          >
+            <boxGeometry args={[Math.max(0.5, Number(c.width || 6)), 0.7, Math.max(0.4, Number(c.depth || 1))]} />
+            <meshStandardMaterial
+              color={c.kind === "DRAINAGE" ? "#38bdf8" : c.kind === "YARD" ? "#a8a29e" : "#78716c"}
+              roughness={0.85}
+            />
+          </mesh>
+        ))}
+
+
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
           <planeGeometry args={[140, 140]} />
           <meshStandardMaterial color="#3f362c" roughness={0.96} />
