@@ -17,7 +17,7 @@
     #threeCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
     #threeCanvas.tool-active { cursor: crosshair; }
     #threeCanvas:active { cursor: grabbing; }
-    .label-3d {
+    .label-3d { display: none !important;
       position: absolute;
       transform: translate(-50%, -100%);
       pointer-events: auto;
@@ -173,7 +173,7 @@
         <!-- 3D Canvas Container -->
         <div class="viewport-wrap border border-slate-200">
           <canvas id="threeCanvas" aria-label="Maquette BIM 3D du chantier"></canvas>
-          <div id="labelsLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+          <div id="labelsLayer" class="hidden absolute inset-0 pointer-events-none overflow-hidden"></div>
 
           <!-- Architectural Cutaway Height Control -->
           <!-- Live Supervision HUD (Style vidéo CRM 3D) -->
