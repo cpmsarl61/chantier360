@@ -525,6 +525,7 @@
     activeTool: 'select', // 'select' | 'measure' | 'pin'
     showUnderground: false,
     showHSE: false,
+    showFence: true,
     cutHeight: 14,
     simMode: 'real',
     simProgress: 75,
@@ -975,6 +976,142 @@
     }
 
     const siteFinished = isSiteFinished(project);
+    const animTargets = [];
+
+    // Clôture périmétrique de chantier / parcelle avec portail d'entrée
+    if (appState.showFence) {
+      const fenceGroup = new THREE.Group();
+      const fw = 28, fd = 24, fh = 2.0;
+      const postMat = bimMat({ color: 0x334155, metalness: 0.4, roughness: 0.5 });
+      const panelMat = bimMat({ color: 0xe2e8f0, roughness: 0.7 });
+      const topRailMat = bimMat({ color: 0x059669, roughness: 0.45 });
+
+      const edges = [
+        [-fw/2, -fd/2, fw/2, -fd/2],
+        [-fw/2, fd/2, -2.2, fd/2],
+        [2.2, fd/2, fw/2, fd/2],
+        [-fw/2, -fd/2, -fw/2, fd/2],
+        [fw/2, -fd/2, fw/2, fd/2]
+      ];
+      edges.forEach(([x1, z1, x2, z2]) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+        const yaw = Math.atan2(x2 - x1, z2 - z1);
+        const seg = new THREE.Group();
+        seg.position.set(mx, 0, mz);
+        seg.rotation.y = yaw;
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.1, fh - 0.25, len), panelMat);
+        panel.position.y = fh / 2;
+        panel.castShadow = true;
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, len + 0.08), topRailMat);
+        rail.position.y = fh + 0.04;
+        seg.add(panel, rail);
+        const posts = Math.max(2, Math.floor(len / 3.5) + 1);
+        for (let i = 0; i < posts; i++) {
+          const t = posts === 1 ? 0 : (i / (posts - 1)) - 0.5;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, fh + 0.2, 0.22), postMat);
+          post.position.set(0, (fh + 0.2) / 2, t * len);
+          post.castShadow = true;
+          seg.add(post);
+        }
+        fenceGroup.add(seg);
+      });
+      scene.add(fenceGroup);
+    }
+
+    // Aménagements dans la cour (arbres, bancs, véhicules garés) & habitants
+    const yardGroup = new THREE.Group();
+    const trunkMat = bimMat({ color: 0x78350f, roughness: 0.8 });
+    const leafMat = bimMat({ color: 0x16a34a, roughness: 0.7 });
+    const benchWood = bimMat({ color: 0x92400e, roughness: 0.65 });
+    const treeCoords = [[-11.5, -8.5], [11.5, -8.5], [-11.5, 8.5], [11.5, 8.5]];
+    treeCoords.forEach(([tx, tz]) => {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.8, 8), trunkMat);
+      tr.position.set(tx, 0.9, tz); tr.castShadow = true;
+      const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), leafMat);
+      cr.position.set(tx, 2.55, tz); cr.castShadow = true;
+      yardGroup.add(tr, cr);
+    });
+    [[-6.5, 9.2], [6.5, 9.2]].forEach(([bx, bz]) => {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.55), benchWood);
+      seat.position.set(bx, 0.48, bz); seat.castShadow = true;
+      yardGroup.add(seat);
+    });
+
+    // Véhicules dans la cour (utilitaires / engins actifs tant que chantier non fini, véhicules résidents sinon)
+    const makeVehicle = (vx, vz, colorHex, isTruck = false) => {
+      const vGroup = new THREE.Group();
+      vGroup.position.set(vx, 0.05, vz);
+      const bodyMat = bimMat({ color: colorHex, metalness: 0.35, roughness: 0.4 });
+      const wheelMat = bimMat({ color: 0x1e293b, roughness: 0.85 });
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.9, isTruck ? 1.5 : 1.0, isTruck ? 3.8 : 2.8), bodyMat);
+      cab.position.y = isTruck ? 1.15 : 0.75; cab.castShadow = true;
+      vGroup.add(cab);
+      if (!isTruck) {
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.65, 1.45), bimMat({ color: 0x38bdf8, roughness: 0.2 }));
+        cabin.position.set(0, 1.45, -0.15);
+        vGroup.add(cabin);
+      }
+      const wzOffsets = isTruck ? [-1.25, 1.25] : [-0.95, 0.95];
+      [-0.98, 0.98].forEach(wx => {
+        wzOffsets.forEach(wz => {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 12), wheelMat);
+          wh.rotation.z = Math.PI / 2; wh.position.set(wx, 0.42, wz); wh.castShadow = true;
+          vGroup.add(wh);
+        });
+      });
+      return vGroup;
+    };
+
+    if (!siteFinished) {
+      const v1 = makeVehicle(-7.5, 4.5, 0xf59e0b, true);
+      const v2 = makeVehicle(7.8, -4.0, 0xea580c, false);
+      yardGroup.add(v1, v2);
+      animTargets.push({ mesh: v1, mode: 'patrolX', baseX: -7.5, baseZ: 4.5, amp: 2.2, speed: 0.7 });
+      animTargets.push({ mesh: v2, mode: 'patrolZ', baseX: 7.8, baseZ: -4.0, amp: 2.4, speed: 0.85 });
+
+      // Ouvriers actifs circulant et travaillant sur le chantier
+      const vestMat = bimMat({ color: 0xf97316, roughness: 0.6 });
+      const helmMat = bimMat({ color: 0xfacc15, roughness: 0.4 });
+      const pantMat = bimMat({ color: 0x1e3a8a, roughness: 0.8 });
+      for (let wIdx = 0; wIdx < 6; wIdx++) {
+        const wg = new THREE.Group();
+        const startX = -5.5 + (wIdx % 3) * 5.2;
+        const startZ = wIdx < 3 ? 6.8 : -6.8;
+        wg.position.set(startX, 0.05, startZ);
+        const legs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.75, 0.28), pantMat);
+        legs.position.y = 0.38; legs.castShadow = true;
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.65, 0.3), vestMat);
+        torso.position.y = 1.05; torso.castShadow = true;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), bimMat({ color: 0xf1c27d }));
+        head.position.y = 1.55;
+        const helm = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 12), helmMat);
+        helm.position.y = 1.72;
+        wg.add(legs, torso, head, helm);
+        yardGroup.add(wg);
+        animTargets.push({ mesh: wg, mode: 'worker', baseX: startX, baseZ: startZ, phase: wIdx * 1.1 });
+      }
+    } else {
+      // Chantier terminé : véhicules des habitants & habitants présents sur le site / dans le bâtiment
+      yardGroup.add(makeVehicle(-6.5, 6.2, 0x2563eb, false));
+      yardGroup.add(makeVehicle(6.5, 6.2, 0x0f766e, false));
+      const residentColors = [0x0284c7, 0x9333ea, 0x059669, 0xd97706];
+      residentColors.forEach((col, rIdx) => {
+        const rg = new THREE.Group();
+        const rx = -3.2 + rIdx * 2.1;
+        const rz = 5.4;
+        rg.position.set(rx, 0.05, rz);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.15, 10), bimMat({ color: col }));
+        body.position.y = 0.58; body.castShadow = true;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), bimMat({ color: 0xf1c27d }));
+        head.position.y = 1.32;
+        rg.add(body, head);
+        yardGroup.add(rg);
+        animTargets.push({ mesh: rg, mode: 'resident', baseX: rx, baseZ: rz, phase: rIdx * 1.4 });
+      });
+    }
+    scene.add(yardGroup);
+    window.__chantier360AnimTargets = animTargets;
 
     // Build Each BIM Zone (Multi-Typology!)
     project.zones.forEach(z => {
@@ -1884,6 +2021,31 @@
       if (leftLeg) leftLeg.rotation.x = Math.sin(t * 1.8) * 0.35;
       if (rightLeg) rightLeg.rotation.x = -Math.sin(t * 1.8) * 0.35;
     });
+    if (Array.isArray(window.__chantier360AnimTargets)) {
+      const tNow = performance.now() * 0.001;
+      window.__chantier360AnimTargets.forEach(item => {
+        if (!item || !item.mesh) return;
+        if (item.mode === 'patrolX') {
+          const offset = Math.sin(tNow * (item.speed || 0.7)) * (item.amp || 2);
+          item.mesh.position.x = item.baseX + offset;
+          item.mesh.rotation.y = Math.PI / 2 + (Math.cos(tNow * (item.speed || 0.7)) >= 0 ? 0 : Math.PI);
+        } else if (item.mode === 'patrolZ') {
+          const offset = Math.sin(tNow * (item.speed || 0.8)) * (item.amp || 2);
+          item.mesh.position.z = item.baseZ + offset;
+          item.mesh.rotation.y = Math.cos(tNow * (item.speed || 0.8)) >= 0 ? 0 : Math.PI;
+        } else if (item.mode === 'worker') {
+          const ph = item.phase || 0;
+          item.mesh.position.x = item.baseX + Math.sin(tNow * 0.9 + ph) * 1.4;
+          item.mesh.position.z = item.baseZ + Math.cos(tNow * 0.7 + ph) * 0.9;
+          item.mesh.position.y = 0.05 + Math.abs(Math.sin(tNow * 5 + ph)) * 0.06;
+          item.mesh.rotation.y = Math.atan2(Math.cos(tNow * 0.9 + ph), -Math.sin(tNow * 0.7 + ph));
+        } else if (item.mode === 'resident') {
+          const ph = item.phase || 0;
+          item.mesh.position.x = item.baseX + Math.sin(tNow * 0.5 + ph) * 0.75;
+          item.mesh.position.y = 0.05 + Math.abs(Math.sin(tNow * 3 + ph)) * 0.03;
+        }
+      });
+    }
     renderer.render(scene, camera);
     render3DLabels();
   }
@@ -3774,6 +3936,7 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
     document.getElementById('btnClearMeasure').onclick = () => { appState.measurePoints = []; drawMeasurements(); };
     document.getElementById('btnToggleUnderground').onclick = () => { appState.showUnderground = !appState.showUnderground; updateViewModeUI(); build3DSite(); };
     document.getElementById('btnToggleHSE').onclick = () => { appState.showHSE = !appState.showHSE; updateViewModeUI(); build3DSite(); };
+    const fBtn = document.getElementById('btnToggleFence'); if (fBtn) fBtn.onclick = () => { appState.showFence = !appState.showFence; build3DSite(); };
     document.getElementById('btnMaterials').onclick = openMaterialsModal;
 
     // Import GLB / GLTF
