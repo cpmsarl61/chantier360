@@ -1003,6 +1003,7 @@
       const st = getStageProgress(project, z.name);
       const zGroup = new THREE.Group();
       zGroup.position.set(z.x, 0, z.z);
+      if (z.rotationDeg) zGroup.rotation.y = (Number(z.rotationDeg) * Math.PI) / 180;
       zGroup.userData = { zoneId: z.id, zoneName: z.name };
 
       const w = z.w || 12, d = z.d || 9;
