@@ -1457,6 +1457,80 @@
 
     const sub = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, d), bimMat({ map: TEX.earth }, zn));
     sub.position.y = 0.14; sub.receiveShadow = true; group.add(sub);
+    // --- ROAD INTERSECTIONS & BRIDGES 3D ---
+    if (zone.intersectionType && zone.intersectionType !== "NONE") {
+      const interCount = Math.max(1, Number(zone.intersectionCount) || 1);
+      const interMat = bimMat({ color: 0x334155, roughness: 0.75 });
+      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const islandMat = bimMat({ color: 0x15803d, roughness: 0.65 });
+      const curbInterMat = bimMat({ color: 0xf8fafc, roughness: 0.5 });
+      for (let ic = 0; ic < interCount; ic++) {
+        const offsetX = interCount === 1 ? 0 : (-w * 0.28 + (ic / Math.max(1, interCount - 1)) * (w * 0.56));
+        if (zone.intersectionType === "ROUNDABOUT") {
+          const outerR = Math.max(3.6, d * 1.15);
+          const ringRoad = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, 0.16, 32), interMat);
+          ringRoad.position.set(offsetX, 0.63, 0);
+          ringRoad.receiveShadow = true;
+          group.add(ringRoad);
+          const innerCurb = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.54, outerR * 0.54, 0.26, 28), curbInterMat);
+          innerCurb.position.set(offsetX, 0.72, 0);
+          group.add(innerCurb);
+          const centerIsland = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.46, outerR * 0.50, 0.55, 28), islandMat);
+          centerIsland.position.set(offsetX, 0.88, 0);
+          centerIsland.castShadow = true;
+          group.add(centerIsland);
+        } else {
+          const armLen = Math.max(8, d * 2.1);
+          const armWidth = Math.max(3.2, d * 0.78);
+          const crossArm = new THREE.Mesh(new THREE.BoxGeometry(armWidth, 0.16, zone.intersectionType === "T_JUNCTION" ? armLen * 0.55 : armLen), interMat);
+          crossArm.position.set(offsetX, 0.63, zone.intersectionType === "T_JUNCTION" ? armLen * 0.22 : 0);
+          crossArm.receiveShadow = true;
+          group.add(crossArm);
+          const mark = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, Math.min(armLen * 0.7, 8)), stripeMat);
+          mark.position.set(offsetX, 0.72, 0);
+          group.add(mark);
+        }
+      }
+    }
+    if (zone.hasBridge) {
+      const bCount = Math.max(1, Number(zone.bridgeCount) || 1);
+      const deckMat = bimMat({ color: 0x475569, metalness: 0.35, roughness: 0.55 });
+      const girderMat = bimMat({ color: 0x0f172a, metalness: 0.5, roughness: 0.4 });
+      const pierMat = bimMat({ color: 0x94a3b8, roughness: 0.8 });
+      const parapetMat = bimMat({ color: 0xf8fafc, roughness: 0.5 });
+      const crossingText = String(zone.bridgeCrossing || "").toLowerCase();
+      const isWater = crossingText.includes("eau") || crossingText.includes("rivi") || crossingText.includes("fleuve") || crossingText.includes("marigot");
+      const crossingMat = bimMat({ color: isWater ? 0x0284c7 : 0x78350f, roughness: isWater ? 0.2 : 0.9 });
+      const spanW = Math.max(7, Math.min(w * 0.35, 14));
+      for (let bc = 0; bc < bCount; bc++) {
+        const bx = bCount === 1 ? 0 : (-w * 0.3 + (bc / Math.max(1, bCount - 1)) * (w * 0.6));
+        const crossingStrip = new THREE.Mesh(new THREE.BoxGeometry(spanW * 0.82, 0.08, d * 1.45), crossingMat);
+        crossingStrip.position.set(bx, 0.06, 0);
+        group.add(crossingStrip);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(spanW, 0.42, d * 0.92), deckMat);
+        deck.position.set(bx, 1.55, 0);
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        group.add(deck);
+        [-d * 0.42, d * 0.42].forEach(pz => {
+          const girder = new THREE.Mesh(new THREE.BoxGeometry(spanW, 0.5, 0.28), girderMat);
+          girder.position.set(bx, 1.25, pz);
+          group.add(girder);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(spanW, 0.55, 0.16), parapetMat);
+          rail.position.set(bx, 1.98, pz);
+          group.add(rail);
+        });
+        [-spanW * 0.36, 0, spanW * 0.36].forEach(px => {
+          [-d * 0.34, d * 0.34].forEach(pz => {
+            const pier = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.45, 0.75), pierMat);
+            pier.position.set(bx + px, 0.72, pz);
+            pier.castShadow = true;
+            group.add(pier);
+          });
+        });
+      }
+    }
+
     const ditchMat = bimMat({ map: TEX.concrete });
     [-d * 0.44, d * 0.44].forEach(dz => {
       const ditch = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, 0.8), ditchMat);
