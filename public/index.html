@@ -3738,7 +3738,7 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
 
     document.getElementById('viewModeExt').onclick = () => { appState.viewMode = 'ext'; appState.cutHeight = 14; clipPlane.constant = 14; updateViewModeUI(); build3DSite(); };
     document.getElementById('viewModeCut').onclick = () => { appState.viewMode = 'cut'; appState.cutHeight = 3.2; clipPlane.constant = 3.2; updateViewModeUI(); build3DSite(); };
-    document.getElementById('viewModeXray').onclick = () => { appState.viewMode = 'xray'; appState.cutHeight = 14; clipPlane.constant = 14; updateViewModeUI(); build3DSite(); }; appState.cutHeight = 14; updateViewModeUI(); build3DSite(); };
+    document.getElementById('viewModeXray').onclick = () => { appState.viewMode = 'xray'; appState.cutHeight = 14; clipPlane.constant = 14; updateViewModeUI(); build3DSite(); };
     document.getElementById('bimColorMode').onchange = e => { appState.bimColorMode = e.target.value; build3DSite(); };
     document.getElementById('cutPlaneSlider').oninput = e => { appState.cutHeight = +e.target.value; clipPlane.constant = appState.cutHeight; updateViewModeUI(); };
 
