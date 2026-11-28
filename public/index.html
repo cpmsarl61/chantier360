@@ -1287,9 +1287,10 @@
       });
     }
 
-    // Stage 5: Couloir central, cloisons intérieures, sols et mobilier cohérents par pièce
+    // Stage 5: Couloir central, cloisons intérieures, portes alignées sur le couloir et mobilier
     if (st.second_oeuvre >= 15) {
       const partH = Math.min(2.45, (st.second_oeuvre / 100) * 2.45);
+      const doorH = Math.min(2.05, partH);
       const partMat = bimMat({ color: 0xf1f5f9 });
       const doorMat = bimMat({ color: trimColorNum });
       const rooms = (zone.rooms || []).filter(r => !r.parentRoom);
@@ -1300,7 +1301,6 @@
       const halfZoneD = rows === 2 ? Math.max(1.4, (d - corrD) / 2 - 0.25) : Math.max(1.8, d - 0.5);
 
       if (rows === 2) {
-        // Sol du couloir central le long de z = 0
         const corrFloor = new THREE.Mesh(
           new THREE.BoxGeometry(Math.max(2.0, w - 0.5), 0.05, corrD),
           new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7, transparent: true, opacity: 0.35 })
@@ -1308,7 +1308,6 @@
         corrFloor.position.set(0, 0.6, 0);
         group.add(corrFloor);
 
-        // Deux cloisons de couloir (avant et arrière) pour dégager la circulation centrale
         [-corrD / 2, corrD / 2].forEach(cz => {
           const cWall = new THREE.Mesh(new THREE.BoxGeometry(w - 0.5, partH, 0.14), partMat);
           cWall.position.set(0, 0.58 + partH / 2, cz);
@@ -1327,26 +1326,33 @@
         const pWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, partH, halfZoneD), partMat);
         pWall.position.set(px, 0.58 + partH / 2, topZ);
         pWall.castShadow = true;
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.min(2.05, partH), 0.85), doorMat);
-        door.position.set(px, 0.58 + Math.min(2.05, partH) / 2, topZ);
-        group.add(pWall, door);
+        group.add(pWall);
       }
       for (let c = 1; c < botCount; c++) {
         const px = -w / 2 + (c / botCount) * w;
         const pWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, partH, halfZoneD), partMat);
         pWall.position.set(px, 0.58 + partH / 2, botZ);
         pWall.castShadow = true;
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.min(2.05, partH), 0.85), doorMat);
-        door.position.set(px, 0.58 + Math.min(2.05, partH) / 2, botZ);
-        group.add(pWall, door);
+        group.add(pWall);
       }
 
       rooms.forEach((rm, idx) => {
         const isTop = idx < topCount;
         const rowLen = isTop ? topCount : botCount;
         const colIdx = isTop ? idx : idx - topCount;
-        rm.dx = Number((-w / 2 + ((colIdx + 0.5) / rowLen) * w).toFixed(2));
-        rm.dz = Number((rows === 2 ? (isTop ? topZ : botZ) : 0).toFixed(2));
+        const rx = Number((-w / 2 + ((colIdx + 0.5) / rowLen) * w).toFixed(2));
+        const rz = Number((rows === 2 ? (isTop ? topZ : botZ) : 0).toFixed(2));
+        rm.dx = rx;
+        rm.dz = rz;
+
+        // Porte centrée exactement sur la cloison du couloir (z = -corrD/2 ou +corrD/2)
+        if (rows === 2) {
+          const corridorWallZ = isTop ? -corrD / 2 : corrD / 2;
+          const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.88, doorH, 0.18), doorMat);
+          doorMesh.position.set(rx, 0.58 + doorH / 2, corridorWallZ);
+          doorMesh.castShadow = true;
+          group.add(doorMesh);
+        }
       });
 
       allRooms.forEach((rm, idx) => {
@@ -1359,14 +1365,6 @@
         const cellW = Math.max(2.0, Math.min((w / Math.max(1, topCount)) - 0.55, Number(rm.w) || 3.2));
         const cellD = Math.max(1.6, Math.min(halfZoneD - 0.35, Number(rm.d) || 2.4));
         const nm = rm.name.toLowerCase();
-
-        // Porte d'accès reliant la pièce au couloir central
-        if (rows === 2) {
-          const isTop = rz < 0;
-          const linkDoor = new THREE.Mesh(new THREE.BoxGeometry(0.85, Math.min(2.0, partH), 0.14), doorMat);
-          linkDoor.position.set(0, Math.min(1.0, partH / 2), isTop ? cellD / 2 : -cellD / 2);
-          rGroup.add(linkDoor);
-        }
 
         const floorHex = isSelRoom ? 0x10b981 : (nm.includes('chambre') || nm.includes('suite') || nm.includes('bureau')) ? 0xd97706 : (nm.includes('stockage') || nm.includes('atelier') || nm.includes('halle')) ? 0x64748b : 0x38bdf8;
         rGroup.add(new THREE.Mesh(new THREE.BoxGeometry(cellW, 0.05, cellD), new THREE.MeshStandardMaterial({ color: floorHex, roughness: 0.6, transparent: true, opacity: isSelRoom ? 0.42 : 0.18 })));
