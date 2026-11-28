@@ -2880,6 +2880,69 @@
     };
   }
 
+  function getBuildingPreset(category, b0 = {}) {
+    const map = {
+      RESIDENTIAL: {
+        facade: "Brique & Enduit clair",
+        roof: "Toiture tuiles / pente soignée",
+        rooms: [
+          { name: "Salon & Séjour", w: 5.5, d: 4.5 },
+          { name: "Cuisine & Salle à manger", w: 4.2, d: 3.8 },
+          { name: "Suite Parentale", w: 4.0, d: 3.6 },
+          { name: "Chambre 2", w: 3.6, d: 3.4 },
+          { name: "Salle d'eau & Sanitaires", w: 2.6, d: 2.2 },
+          { name: "Terrasse / Porche", w: 4.5, d: 2.2 }
+        ]
+      },
+      COMMERCIAL: {
+        facade: "Vitrage, Béton & Bois",
+        roof: "Toiture terrasse / acrotère",
+        rooms: [
+          { name: "Hall d'accueil & Réception", w: 4.5, d: 4.0 },
+          { name: "Open-space Bureaux", w: 6.5, d: 4.5 },
+          { name: "Salle de réunion", w: 4.5, d: 3.6 },
+          { name: "Bureau Direction", w: 3.8, d: 3.6 },
+          { name: "Espace détente & Sanitaires", w: 3.5, d: 2.5 }
+        ]
+      },
+      LOGISTICS: {
+        facade: "Bardage métallique & Béton",
+        roof: "Charpente & Toiture double pente",
+        rooms: [
+          { name: "Zone Stockage Principal", w: 9.0, d: 6.5 },
+          { name: "Quai de chargement", w: 5.0, d: 3.5 },
+          { name: "Zone Préparation / Tri", w: 5.5, d: 4.0 },
+          { name: "Bureau d'exploitation", w: 3.5, d: 3.0 },
+          { name: "Local technique & Sanitaires", w: 3.0, d: 2.5 }
+        ]
+      },
+      INDUSTRIAL: {
+        facade: "Acier, Béton & Atelier",
+        roof: "Toiture industrielle ventilée",
+        rooms: [
+          { name: "Halle de production / Atelier", w: 8.5, d: 6.0 },
+          { name: "Poste Maintenance & Outillage", w: 4.5, d: 3.5 },
+          { name: "Stockage Matières Premières", w: 5.5, d: 4.0 },
+          { name: "Contrôle Qualité / Bureau", w: 3.5, d: 3.0 },
+          { name: "Vestiaires & Sanitaires", w: 3.5, d: 2.5 }
+        ]
+      },
+      PUBLIC: {
+        facade: "Pierre / Béton & Menuiserie",
+        roof: "Toiture soignée / auvent",
+        rooms: [
+          { name: "Accueil & Orientation", w: 4.5, d: 4.0 },
+          { name: "Salle principale / Classe", w: 6.5, d: 4.8 },
+          { name: "Salle annexe / Consultation", w: 4.5, d: 3.6 },
+          { name: "Administration", w: 4.0, d: 3.2 },
+          { name: "Sanitaires PMR & Local tech", w: 3.5, d: 2.5 }
+        ]
+      }
+    };
+    const base = map[category] || map.RESIDENTIAL;
+    return Object.assign({ category: category || "RESIDENTIAL" }, base, b0);
+  }
+
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : { code: 'C360-00' + (getCompany().projects.length + 1), name: '', type: 'Bâtiment', subtype: 'maison_rdc', floors: 1, client: '', country: 'Guinée', location: 'Conakry', budget: 350000000, status: 'Actif' };
     const getSubtypeOpts = tp => (SUBTYPES_BY_TYPE[tp] || SUBTYPES_BY_TYPE['Bâtiment']).map(st => ({ v: st.id, t: st.label }));
@@ -3035,13 +3098,23 @@
           const mainD = defaultKind === 'route' || defaultKind === 'pont' ? 9 : 10;
           const cols = Math.max(1, Math.ceil(Math.sqrt(roomNames.length)));
           const rows = Math.max(1, Math.ceil(roomNames.length / cols));
-          const rooms = roomNames.map((rName, idx) => ({
-            id: 'rm_' + Date.now() + '_' + idx,
-            name: rName,
-            dx: Number((-mainW/2 + ((idx % cols) + 0.5) * (mainW / cols)).toFixed(2)),
-            dz: Number((-mainD/2 + (Math.floor(idx / cols) + 0.5) * (mainD / rows)).toFixed(2)),
-            desc: `${rName} · ${v.name}`
-          }));
+          const bPreset = getBuildingPreset((v.siteConfig && v.siteConfig.buildings && v.siteConfig.buildings[0] && v.siteConfig.buildings[0].category) || "RESIDENTIAL");
+          const rooms = roomNames.map((rName, idx) => {
+            const pr = (bPreset.rooms && bPreset.rooms[idx]) || {};
+            const rw = pr.w || Number((mainW / cols * 0.85).toFixed(2));
+            const rd = pr.d || Number((mainD / rows * 0.85).toFixed(2));
+            const dx = pr.dx !== undefined ? pr.dx : Number((-mainW/2 + ((idx % cols) + 0.5) * (mainW / cols)).toFixed(2));
+            const dz = pr.dz !== undefined ? pr.dz : Number((-mainD/2 + (Math.floor(idx / cols) + 0.5) * (mainD / rows)).toFixed(2));
+            return {
+              id: 'rm_' + Date.now() + '_' + idx,
+              name: rName,
+              w: rw,
+              d: rd,
+              dx,
+              dz,
+              desc: `${rName} · ${bPreset.facade || v.name}`
+            };
+          });
 
           
 // --- BUILD ZONES FROM SITE CONFIG ---
@@ -3207,9 +3280,24 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
             box.innerHTML = '';
           }
         };
+        const wireBuildingPreset = () => {
+          const bTypeSel = document.querySelector("[name=\"sc_buildingType\"]");
+          const roomsInp = document.querySelector("[name=\"roomsCsv\"]");
+          if (!bTypeSel || !roomsInp) return;
+          const applyPresetRooms = () => {
+            const preset = getBuildingPreset(bTypeSel.value);
+            if (!roomsInp.dataset.userEdited || !roomsInp.value.trim()) {
+              roomsInp.value = preset.rooms.map(r => r.name).join(", ");
+            }
+          };
+          roomsInp.addEventListener("input", () => { roomsInp.dataset.userEdited = "1"; });
+          bTypeSel.onchange = applyPresetRooms;
+          if (!roomsInp.value.trim()) applyPresetRooms();
+        };
         if (typeSel) {
-          typeSel.onchange = () => { syncSub(); syncDedicated(); };
+          typeSel.onchange = () => { syncSub(); syncDedicated(); wireBuildingPreset(); };
           syncDedicated();
+          wireBuildingPreset();
         }
       }, 20);
     } else {
