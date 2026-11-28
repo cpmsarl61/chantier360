@@ -1181,7 +1181,21 @@
     const frontR = new THREE.Mesh(new THREE.BoxGeometry(w * 0.36, builtH, 0.24), wallMat); frontR.position.set(w * 0.32, 0.58 + builtH/2, d/2 - 0.12); frontR.castShadow = true;
     group.add(backWall, leftWall, rightWall, frontL, frontR);
 
-    // Dalles d'étages intermédiaires + fenêtres vitrées par niveau + cage d'escalier
+    // Dalles d'étages intermédiaires + fenêtres encadrées sur les 4 façades + cage d'escalier
+    const frameMat = bimMat({ color: trimColorNum, roughness: 0.45 });
+    const addWindow = (wx, wy, wz, rotY = 0, winW = 1.65) => {
+      const wGrp = new THREE.Group();
+      wGrp.position.set(wx, wy, wz);
+      wGrp.rotation.y = rotY;
+      const outer = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.18, 1.18, 0.28), frameMat);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.26, 0.08, 0.36), frameMat);
+      sill.position.y = -0.6;
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(winW, 1.02, 0.31), glassMat);
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.04, 0.33), frameMat);
+      wGrp.add(outer, sill, pane, mullion);
+      group.add(wGrp);
+    };
+
     for (let fl = 0; fl < floors; fl++) {
       const yBase = 0.58 + fl * floorH;
       if (builtH < fl * floorH + 0.5) break;
@@ -1190,12 +1204,16 @@
         midSlab.position.y = yBase; midSlab.receiveShadow = true; group.add(midSlab);
       }
       if (builtH >= fl * floorH + 2.2) {
+        const wy = yBase + 1.48;
         [-w * 0.3, w * 0.3].forEach(wx => {
-          const win = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.05, 0.3), glassMat);
-          win.position.set(wx, yBase + 1.5, d/2 - 0.12); group.add(win);
+          addWindow(wx, wy, d/2 - 0.12, 0);
+          addWindow(wx, wy, -d/2 + 0.12, 0);
+        });
+        [-d * 0.26, d * 0.26].forEach(wz => {
+          addWindow(-w/2 + 0.12, wy, wz, Math.PI / 2, 1.45);
+          addWindow(w/2 - 0.12, wy, wz, Math.PI / 2, 1.45);
         });
       }
-      // Escalier si bâtiment à étages
       if (floors > 1 && fl < floors - 1) {
         for (let step = 0; step < 6; step++) {
           const stp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 0.4), bimMat({ color: 0x64748b }));
@@ -1205,15 +1223,14 @@
       }
     }
 
-    // Bandeau de couronnement & porte d'entrée encadrée pour un relief architectural soigné
+    // Bandeau de couronnement & porte d'entrée double encadrée
     if (builtH >= 2.2) {
-      const corniceMat = bimMat({ color: trimColorNum, roughness: 0.5 });
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.28, 0.22, d + 0.28), corniceMat);
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.32, 0.22, d + 0.32), frameMat);
       cornice.position.set(0, 0.58 + builtH - 0.11, 0); cornice.castShadow = true; group.add(cornice);
-      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.25, 0.34), corniceMat);
-      doorFrame.position.set(0, 0.58 + 1.12, d/2 - 0.12); group.add(doorFrame);
-      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.02, 2.1, 0.12), bimMat({ color: 0x5c3a21, roughness: 0.6 }));
-      doorLeaf.position.set(0, 0.58 + 1.05, d/2 - 0.06); group.add(doorLeaf);
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.28, 0.34), frameMat);
+      doorFrame.position.set(0, 0.58 + 1.14, d/2 - 0.12); group.add(doorFrame);
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.12, 0.12), bimMat({ color: 0x5c3a21, roughness: 0.55 }));
+      doorLeaf.position.set(0, 0.58 + 1.06, d/2 - 0.05); group.add(doorLeaf);
     }
 
     if (st.gros_oeuvre < 95 && !isSiteFinished(getProject())) {
@@ -1226,13 +1243,13 @@
       plank.position.set(0, 0.58 + builtH * 0.65, -d/2 - 0.55); group.add(plank);
     }
 
-    // Stage 4: Charpente triangulée exacte + Couverture (opaque en Extérieur, semi-transparente en Coupe pour voir les pièces)
+    // Stage 4: Charpente + Pignons fermés + Couverture à débords et faîtière
     if (st.toiture >= 15 && appState.viewMode === 'ext') {
       const roofY = 0.58 + totalWallH;
       const rType = matsCfg.roofType || '2_pentes';
       const trussMat = bimMat({ color: rType === 'metallique' ? 0x475569 : 0x92400e, metalness: rType === 'metallique' ? 0.5 : 0.1 });
       const ridgeH = rType === 'terrasse' ? 0.25 : 2.1;
-      const halfSpan = d / 2 + 0.25;
+      const halfSpan = d / 2 + 0.35;
       const slopeLen = Math.hypot(halfSpan, ridgeH);
       const slopeAngle = Math.atan2(ridgeH, halfSpan);
 
@@ -1248,15 +1265,32 @@
           r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = slopeAngle;
           group.add(tie, king, r1, r2);
         }
-        const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.18, 0.18), trussMat);
-        ridge.position.set(0, roofY + ridgeH, 0); group.add(ridge);
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.75, 0.2, 0.24), frameMat);
+        ridge.position.set(0, roofY + ridgeH + 0.08, 0); group.add(ridge);
+
+        // Pignons triangulaires maçonnés aux extrémités gauche et droite pour fermer le volume sous toiture
+        if (rType === '2_pentes' && st.toiture >= 40) {
+          const gableShape = new THREE.Shape();
+          gableShape.moveTo(-d / 2, 0);
+          gableShape.lineTo(d / 2, 0);
+          gableShape.lineTo(0, ridgeH);
+          gableShape.closePath();
+          const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.24, bevelEnabled: false });
+          gableGeo.rotateY(Math.PI / 2);
+          [-w / 2, w / 2 - 0.24].forEach(gx => {
+            const gable = new THREE.Mesh(gableGeo, wallMat);
+            gable.position.set(gx, roofY, 0);
+            gable.castShadow = true;
+            group.add(gable);
+          });
+        }
       }
 
       if (st.toiture >= 50 && appState.viewMode !== 'xray') {
         const isCut = appState.viewMode === 'cut';
         const roofMat = bimMat({
           color: roofColorNum,
-          roughness: 0.55,
+          roughness: 0.5,
           transparent: isCut,
           opacity: isCut ? 0.26 : 1.0
         }, zn);
@@ -1267,21 +1301,21 @@
           const hip = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, ridgeH + 0.3, 4), roofMat);
           hip.rotation.y = Math.PI / 4; hip.position.y = roofY + (ridgeH + 0.3)/2; hip.castShadow = !isCut; group.add(hip);
         } else {
-          const covW = (st.toiture / 100) * (w + 0.7);
-          const s1 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.12, slopeLen + 0.2), roofMat);
-          s1.position.set(-(w + 0.7 - covW)/2, roofY + ridgeH / 2 + 0.08, -halfSpan / 2);
+          const covW = (st.toiture / 100) * (w + 0.8);
+          const s1 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.14, slopeLen + 0.25), roofMat);
+          s1.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.08, -halfSpan / 2);
           s1.rotation.x = -slopeAngle; s1.castShadow = !isCut;
-          const s2 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.12, slopeLen + 0.2), roofMat);
-          s2.position.set(-(w + 0.7 - covW)/2, roofY + ridgeH / 2 + 0.08, halfSpan / 2);
+          const s2 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.14, slopeLen + 0.25), roofMat);
+          s2.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.08, halfSpan / 2);
           s2.rotation.x = slopeAngle; s2.castShadow = !isCut;
           group.add(s1, s2);
         }
       }
     }
 
-    // Stage 5: Cloisons intérieures & pièces détaillées selon l'usage du bâtiment
+    // Stage 5: Cloisons intérieures, revêtements de sol et mobilier cohérents par pièce
     if (st.second_oeuvre >= 15) {
-      const partH = Math.min(2.4, (st.second_oeuvre / 100) * 2.4);
+      const partH = Math.min(2.45, (st.second_oeuvre / 100) * 2.45);
       const partMat = bimMat({ color: 0xf1f5f9 });
       const doorMat = bimMat({ color: trimColorNum });
       const rooms = (zone.rooms || []).filter(r => !r.parentRoom);
@@ -1301,16 +1335,16 @@
         const segD = rows === 2 ? d/2 - 0.25 : d - 0.5;
         const pWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, partH, segD), partMat);
         pWall.position.set(px, 0.58 + partH/2, rows === 2 ? -d/4 : 0); pWall.castShadow = true;
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.min(2.0, partH), 0.8), doorMat);
-        door.position.set(px, 0.58 + Math.min(2.0, partH)/2, rows === 2 ? -d/4 : 0);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.min(2.05, partH), 0.85), doorMat);
+        door.position.set(px, 0.58 + Math.min(2.05, partH)/2, rows === 2 ? -d/4 : 0);
         group.add(pWall, door);
       }
       for (let c = 1; c < botCount; c++) {
         const px = -w/2 + (c / botCount) * w;
         const pWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, partH, d/2 - 0.25), partMat);
         pWall.position.set(px, 0.58 + partH/2, d/4); pWall.castShadow = true;
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.min(2.0, partH), 0.8), doorMat);
-        door.position.set(px, 0.58 + Math.min(2.0, partH)/2, d/4);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.min(2.05, partH), 0.85), doorMat);
+        door.position.set(px, 0.58 + Math.min(2.05, partH)/2, d/4);
         group.add(pWall, door);
       }
       rooms.forEach((rm, idx) => {
@@ -1328,9 +1362,13 @@
         rGroup.position.set(rx, 0.6, rz);
         rGroup.userData = { zoneId: zone.id, roomId: rm.id };
         const isSelRoom = appState.selectedRoomId === rm.id;
-        const cellW = Math.max(2.2, Math.min((w / Math.max(1, topCount)) - 0.5, Number(rm.w) || 3.4));
-        const cellD = Math.max(2.0, Math.min((d / rows) - 0.5, Number(rm.d) || 2.8));
-        rGroup.add(new THREE.Mesh(new THREE.BoxGeometry(cellW, 0.06, cellD), new THREE.MeshBasicMaterial({ color: isSelRoom ? 0x10b981 : 0x3b82f6, transparent: true, opacity: isSelRoom ? 0.38 : 0.1 })));
+        const cellW = Math.max(2.2, Math.min((w / Math.max(1, topCount)) - 0.45, Number(rm.w) || 3.4));
+        const cellD = Math.max(2.0, Math.min((d / rows) - 0.45, Number(rm.d) || 2.8));
+        const nm = rm.name.toLowerCase();
+
+        // Sol de pièce différencié (parquet bois pour chambres/bureaux, carrelage clair pour séjour/cuisine/bain)
+        const floorHex = isSelRoom ? 0x10b981 : (nm.includes('chambre') || nm.includes('suite') || nm.includes('bureau')) ? 0xd97706 : (nm.includes('stockage') || nm.includes('atelier') || nm.includes('halle')) ? 0x64748b : 0x38bdf8;
+        rGroup.add(new THREE.Mesh(new THREE.BoxGeometry(cellW, 0.05, cellD), new THREE.MeshStandardMaterial({ color: floorHex, roughness: 0.6, transparent: true, opacity: isSelRoom ? 0.42 : 0.18 })));
         const hitVol = new THREE.Mesh(new THREE.BoxGeometry(cellW * 0.92, 1.8, cellD * 0.92), new THREE.MeshBasicMaterial({ visible: false }));
         hitVol.position.y = 0.9; rGroup.add(hitVol);
         if (rm.parentRoom) {
@@ -1342,31 +1380,36 @@
           rGroup.add(w1, w2, dSub);
         }
 
-        const nm = rm.name.toLowerCase();
         if (nm.includes('salon') || nm.includes('séjour') || nm.includes('réunion') || nm.includes('accueil')) {
-          const sofa = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.2, cellW * 0.55), 0.65, 0.85), bimMat({ color: 0x334155 })); sofa.position.set(0, 0.32, -Math.min(0.6, cellD * 0.2));
-          const table = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.4, 0.65), bimMat({ color: 0x92400e })); table.position.set(0, 0.2, Math.min(0.5, cellD * 0.18));
-          rGroup.add(sofa, table);
+          const sofa = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.3, cellW * 0.58), 0.68, 0.85), bimMat({ color: 0x334155 })); sofa.position.set(0, 0.34, -Math.min(0.65, cellD * 0.22));
+          const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.42, 0.68), bimMat({ color: 0x92400e })); table.position.set(0, 0.21, Math.min(0.45, cellD * 0.16));
+          const tv = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.35), bimMat({ color: 0x1e293b })); tv.position.set(0, 0.28, Math.min(1.05, cellD * 0.36));
+          rGroup.add(sofa, table, tv);
         } else if (nm.includes('chambre') || nm.includes('suite')) {
-          const bed = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 2.0), bimMat({ color: 0xe2e8f0 })); bed.position.set(0, 0.22, 0);
-          const pillow = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.18, 0.4), bimMat({ color: 0x3b82f6 })); pillow.position.set(0, 0.5, -0.7);
-          rGroup.add(bed, pillow);
+          const bed = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.46, 2.0), bimMat({ color: 0xe2e8f0 })); bed.position.set(0, 0.23, 0);
+          const pillow = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.18, 0.42), bimMat({ color: 0x3b82f6 })); pillow.position.set(0, 0.52, -0.7);
+          const nightStand = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.48, 0.42), bimMat({ color: 0x78350f })); nightStand.position.set(1.08, 0.24, -0.72);
+          rGroup.add(bed, pillow, nightStand);
         } else if (nm.includes('cuisine')) {
-          const counter = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.4, cellW * 0.6), 0.85, 0.65), bimMat({ color: 0xf8fafc })); counter.position.set(0, 0.42, -Math.min(0.6, cellD * 0.2));
-          const sink = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.45), bimMat({ color: 0x94a3b8 })); sink.position.set(0.4, 0.86, -Math.min(0.6, cellD * 0.2));
-          rGroup.add(counter, sink);
+          const counter = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.4, cellW * 0.62), 0.86, 0.65), bimMat({ color: 0xf8fafc })); counter.position.set(0, 0.43, -Math.min(0.65, cellD * 0.22));
+          const sink = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 0.45), bimMat({ color: 0x94a3b8 })); sink.position.set(0.45, 0.88, -Math.min(0.65, cellD * 0.22));
+          const dining = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.74, 0.75), bimMat({ color: 0x92400e })); dining.position.set(0, 0.37, Math.min(0.55, cellD * 0.2));
+          rGroup.add(counter, sink, dining);
         } else if (nm.includes('bain') || nm.includes('sanitaire') || nm.includes('eau')) {
-          const tub = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 0.75), bimMat({ color: 0xffffff })); tub.position.set(-0.3, 0.25, -0.4);
-          rGroup.add(tub);
+          const tub = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.52, 0.75), bimMat({ color: 0xffffff })); tub.position.set(-0.25, 0.26, -0.4);
+          const vanity = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.78, 0.48), bimMat({ color: 0xe2e8f0 })); vanity.position.set(0.55, 0.39, 0.45);
+          rGroup.add(tub, vanity);
         } else if (nm.includes('stockage') || nm.includes('halle') || nm.includes('quai') || nm.includes('atelier')) {
-          const rack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, Math.min(3.2, cellD * 0.75)), bimMat({ color: 0x1d4ed8 })); rack.position.set(0, 1.0, 0);
-          rGroup.add(rack);
+          const rack1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.05, Math.min(3.2, cellD * 0.75)), bimMat({ color: 0x1d4ed8 })); rack1.position.set(-0.65, 1.02, 0);
+          const rack2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.05, Math.min(3.2, cellD * 0.75)), bimMat({ color: 0x1d4ed8 })); rack2.position.set(0.65, 1.02, 0);
+          rGroup.add(rack1, rack2);
         } else if (nm.includes('tgbt') || nm.includes('technique')) {
-          const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 0.65), bimMat({ color: 0x475569 })); cab.position.set(0, 0.9, -0.4);
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.85, 0.65), bimMat({ color: 0x475569 })); cab.position.set(0, 0.92, -0.4);
           rGroup.add(cab);
         } else {
-          const desk = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.75), bimMat({ color: 0x92400e })); desk.position.set(0, 0.38, 0);
-          rGroup.add(desk);
+          const desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.76, 0.8), bimMat({ color: 0x92400e })); desk.position.set(0, 0.38, 0);
+          const chair = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.85, 0.52), bimMat({ color: 0x1e293b })); chair.position.set(0, 0.42, -0.62);
+          rGroup.add(desk, chair);
         }
         group.add(rGroup); roomMeshes.push(rGroup);
       });
