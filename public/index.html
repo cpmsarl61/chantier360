@@ -1094,7 +1094,8 @@
       });
     }
 
-    if (!siteFinished) project.equipment.forEach((eq, idx) => {
+    const workInProgress = !siteFinished && projectProgress(project) < 100;
+    if (workInProgress) project.equipment.forEach((eq, idx) => {
       const z = project.zones.find(zn => zn.name === eq.zone) || project.zones[0];
       if (!z) return;
       const eqGroup = new THREE.Group();
@@ -1115,7 +1116,7 @@
       } else {
         buildExcavator(eqGroup);
         eqGroup.position.set(z.x + 2.5, 0, z.z + 2.2);
-        if (eq.status === 'En service') animatedExcavators.push(eqGroup);
+        animatedExcavators.push(eqGroup);
         if (appState.showHSE) {
           const hseRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.6, 32), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
           hseRing.rotation.x = -Math.PI / 2; hseRing.position.y = 0.14;
@@ -1127,7 +1128,7 @@
     });
 
     // Personnel Figures (Présent = animé en plein travail ; masqué quand le chantier est terminé)
-    if (!siteFinished) project.personnel.forEach((p, idx) => {
+    if (workInProgress) project.personnel.forEach((p, idx) => {
       const z = project.zones.find(zn => zn.name === p.zone) || project.zones[0];
       if (!z || p.attendance === 'Absent') return;
       const worker = buildWorkerFigure(p.helmet || 'yellow', p.attendance === 'Présent');
