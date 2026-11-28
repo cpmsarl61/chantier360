@@ -1225,14 +1225,34 @@
       }
     }
 
-    // Bandeau de couronnement & porte d'entrée double encadrée
+    // Bandeau de couronnement, bandeaux d'étage, auvent d'entrée & descentes EP
     if (builtH >= 2.2) {
       const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.32, 0.22, d + 0.32), frameMat);
       cornice.position.set(0, 0.58 + builtH - 0.11, 0); cornice.castShadow = true; group.add(cornice);
+
+      // Bandeaux filants horizontaux entre les niveaux
+      for (let fl = 1; fl < floors; fl++) {
+        const bandY = 0.58 + fl * floorH;
+        if (bandY <= 0.58 + builtH) {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.12, d + 0.14), frameMat);
+          band.position.set(0, bandY, 0); group.add(band);
+        }
+      }
+
+      // Porte d'entrée encadrée + marquise/auvent
       const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.28, 0.34), frameMat);
       doorFrame.position.set(0, 0.58 + 1.14, d/2 - 0.12); group.add(doorFrame);
       const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.12, 0.12), bimMat({ color: 0x5c3a21, roughness: 0.55 }));
       doorLeaf.position.set(0, 0.58 + 1.06, d/2 - 0.05); group.add(doorLeaf);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.95), frameMat);
+      canopy.position.set(0, 0.58 + 2.42, d/2 + 0.32); canopy.rotation.x = 0.12; canopy.castShadow = true; group.add(canopy);
+
+      // Descentes d'eaux pluviales (EP) aux angles arrière/latéraux
+      const pipeMat = bimMat({ color: 0x475569, metalness: 0.45, roughness: 0.45 });
+      [[-w/2 - 0.08, -d/2 + 0.15], [w/2 + 0.08, -d/2 + 0.15]].forEach(([px, pz]) => {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, builtH, 8), pipeMat);
+        pipe.position.set(px, 0.58 + builtH/2, pz); group.add(pipe);
+      });
     }
 
     if (st.gros_oeuvre < 95 && !isSiteFinished(getProject())) {
