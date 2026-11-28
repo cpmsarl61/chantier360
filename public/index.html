@@ -1194,7 +1194,8 @@
       sill.position.y = -0.6;
       const pane = new THREE.Mesh(new THREE.BoxGeometry(winW, 1.02, 0.31), glassMat);
       const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.04, 0.33), frameMat);
-      wGrp.add(outer, sill, pane, mullion);
+      const transomBar = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.06, 0.32), frameMat);
+      wGrp.add(outer, sill, pane, mullion, transomBar);
       group.add(wGrp);
     };
 
@@ -1228,116 +1229,62 @@
       }
     }
 
-    // Bandeau de couronnement, bandeaux d'étage, auvent d'entrée & descentes EP
+    // Bandeau de couronnement, bandeaux d'étage, porte détaillée, auvent, climatisation, EP & allée
     if (builtH >= 2.2) {
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.32, 0.22, d + 0.32), frameMat);
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.34, 0.22, d + 0.34), frameMat);
       cornice.position.set(0, 0.58 + builtH - 0.11, 0); cornice.castShadow = true; group.add(cornice);
 
-      // Bandeaux filants horizontaux entre les niveaux
       for (let fl = 1; fl < floors; fl++) {
         const bandY = 0.58 + fl * floorH;
         if (bandY <= 0.58 + builtH) {
-          const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.12, d + 0.14), frameMat);
+          const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.12, d + 0.16), frameMat);
           band.position.set(0, bandY, 0); group.add(band);
         }
       }
 
-      // Porte d'entrée encadrée + marquise/auvent
-      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.28, 0.34), frameMat);
-      doorFrame.position.set(0, 0.58 + 1.14, d/2 - 0.12); group.add(doorFrame);
-      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.12, 0.12), bimMat({ color: 0x5c3a21, roughness: 0.55 }));
-      doorLeaf.position.set(0, 0.58 + 1.06, d/2 - 0.05); group.add(doorLeaf);
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.95), frameMat);
-      canopy.position.set(0, 0.58 + 2.42, d/2 + 0.32); canopy.rotation.x = 0.12; canopy.castShadow = true; group.add(canopy);
+      // Porte d'entrée détaillée (cadre, battant, vitrage d'imposte, poignée et allée d'accès)
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.34, 2.32, 0.36), frameMat);
+      doorFrame.position.set(0, 0.58 + 1.16, d/2 - 0.12); group.add(doorFrame);
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.85, 0.12), bimMat({ color: 0x5c3a21, roughness: 0.55 }));
+      doorLeaf.position.set(0, 0.58 + 0.92, d/2 - 0.05); group.add(doorLeaf);
+      const doorTransom = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.32, 0.14), glassMat);
+      doorTransom.position.set(0, 0.58 + 2.04, d/2 - 0.05); group.add(doorTransom);
+      const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.16), bimMat({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.25 }));
+      doorHandle.position.set(0.36, 0.58 + 1.02, d/2 + 0.02); group.add(doorHandle);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 1.0), frameMat);
+      canopy.position.set(0, 0.58 + 2.45, d/2 + 0.34); canopy.rotation.x = 0.12; canopy.castShadow = true; group.add(canopy);
 
-      // Descentes d'eaux pluviales (EP) aux angles arrière/latéraux
+      // Allée d'accès devant le perron + bornes d'éclairage extérieur
+      const walkway = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 2.4), bimMat({ map: TEX.concrete, roughness: 0.85 }));
+      walkway.position.set(0, 0.05, d/2 + 2.35); walkway.receiveShadow = true; group.add(walkway);
+      const bollardMat = bimMat({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      [[-1.15, d/2 + 1.6], [1.15, d/2 + 1.6]].forEach(([bx, bz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.75, 8), bollardMat);
+        post.position.set(bx, 0.38, bz);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 8), lampMat);
+        cap.position.set(bx, 0.77, bz);
+        group.add(post, cap);
+      });
+
+      // Groupes extérieurs de climatisation sur façade latérale + descentes EP
+      const acMat = bimMat({ color: 0xe2e8f0, roughness: 0.5 });
+      const fanMat = bimMat({ color: 0x1e293b, roughness: 0.4 });
+      for (let fl = 0; fl < Math.min(floors, 2); fl++) {
+        const acY = 0.58 + fl * floorH + 0.85;
+        if (acY + 0.4 <= 0.58 + builtH) {
+          const acBox = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.62, 0.88), acMat);
+          acBox.position.set(w/2 + 0.22, acY, 0.8); acBox.castShadow = true;
+          const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 14), fanMat);
+          grille.rotation.z = Math.PI / 2; grille.position.set(w/2 + 0.41, acY, 0.8);
+          group.add(acBox, grille);
+        }
+      }
       const pipeMat = bimMat({ color: 0x475569, metalness: 0.45, roughness: 0.45 });
       [[-w/2 - 0.08, -d/2 + 0.15], [w/2 + 0.08, -d/2 + 0.15]].forEach(([px, pz]) => {
         const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, builtH, 8), pipeMat);
         pipe.position.set(px, 0.58 + builtH/2, pz); group.add(pipe);
       });
-    }
-
-    if (st.gros_oeuvre < 95 && !isSiteFinished(getProject())) {
-      const scafMat = bimMat({ color: 0xf59e0b, metalness: 0.4 });
-      for (let sx = -w/2; sx <= w/2; sx += 2.8) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, builtH + 0.4, 6), scafMat);
-        post.position.set(sx, 0.58 + builtH/2, -d/2 - 0.55); group.add(post);
-      }
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.6), bimMat({ color: 0xb45309 }));
-      plank.position.set(0, 0.58 + builtH * 0.65, -d/2 - 0.55); group.add(plank);
-    }
-
-    // Stage 4: Charpente + Pignons fermés + Couverture en Λ (2 pentes jointives au faîtage)
-    if (st.toiture >= 15 && appState.viewMode === 'ext') {
-      const roofY = 0.58 + totalWallH;
-      const rType = matsCfg.roofType || '2_pentes';
-      const trussMat = bimMat({ color: rType === 'metallique' ? 0x475569 : 0x92400e, metalness: rType === 'metallique' ? 0.5 : 0.1 });
-      const ridgeH = rType === 'terrasse' ? 0.25 : 2.1;
-      const halfSpan = d / 2 + 0.35;
-      const slopeLen = Math.hypot(halfSpan, ridgeH);
-      const slopeAngle = Math.atan2(ridgeH, halfSpan);
-
-      if (rType !== 'terrasse') {
-        for (let tx = -w/2 + 1.0; tx <= w/2 - 1.0; tx += 3.0) {
-          const tie = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, d + 0.2), trussMat);
-          tie.position.set(tx, roofY + 0.09, 0);
-          const king = new THREE.Mesh(new THREE.BoxGeometry(0.14, ridgeH, 0.14), trussMat);
-          king.position.set(tx, roofY + ridgeH / 2, 0);
-          // -slopeAngle pour z < 0 et +slopeAngle pour z > 0 -> forme bien un toit en Λ
-          const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat);
-          r1.position.set(tx, roofY + ridgeH / 2, -halfSpan / 2); r1.rotation.x = -slopeAngle;
-          const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat);
-          r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = slopeAngle;
-          group.add(tie, king, r1, r2);
-        }
-
-        // Pignons triangulaires pleins aux extrémités gauche et droite
-        if (rType === '2_pentes' && st.toiture >= 35) {
-          const gableShape = new THREE.Shape();
-          gableShape.moveTo(-d / 2, 0);
-          gableShape.lineTo(d / 2, 0);
-          gableShape.lineTo(0, ridgeH);
-          gableShape.closePath();
-          const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.24, bevelEnabled: false });
-          gableGeo.rotateY(Math.PI / 2);
-          [-w / 2, w / 2 - 0.24].forEach(gx => {
-            const gable = new THREE.Mesh(gableGeo, wallMat);
-            gable.position.set(gx, roofY, 0);
-            gable.castShadow = true;
-            group.add(gable);
-          });
-        }
-      }
-
-      if (st.toiture >= 50 && appState.viewMode !== 'xray') {
-        const isCut = appState.viewMode === 'cut';
-        const roofMat = bimMat({
-          color: roofColorNum,
-          roughness: 0.5,
-          transparent: isCut,
-          opacity: isCut ? 0.26 : 1.0,
-          side: THREE.DoubleSide
-        }, zn);
-        if (rType === 'terrasse') {
-          const flat = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), roofMat);
-          flat.position.y = roofY + 0.15; flat.castShadow = !isCut; group.add(flat);
-        } else if (rType === '4_pentes') {
-          const hip = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, ridgeH + 0.3, 4), roofMat);
-          hip.rotation.y = Math.PI / 4; hip.position.y = roofY + (ridgeH + 0.3)/2; hip.castShadow = !isCut; group.add(hip);
-        } else {
-          const covW = (st.toiture / 100) * (w + 0.8);
-          const s1 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.22), roofMat);
-          s1.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.16, -halfSpan / 2);
-          s1.rotation.x = -slopeAngle; s1.castShadow = !isCut;
-          const s2 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.22), roofMat);
-          s2.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.16, halfSpan / 2);
-          s2.rotation.x = slopeAngle; s2.castShadow = !isCut;
-          const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(covW + 0.1, 0.22, 0.3), frameMat);
-          ridgeCap.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH + 0.18, 0);
-          group.add(s1, s2, ridgeCap);
-        }
-      }
     }
 
     // Stage 5: Cloisons intérieures, revêtements de sol et mobilier cohérents par pièce
