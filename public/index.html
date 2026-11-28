@@ -1177,9 +1177,11 @@
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, builtH, 0.24), wallMat); backWall.position.set(0, 0.58 + builtH/2, -d/2 + 0.12); backWall.castShadow = true;
     const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.24, builtH, d), wallMat); leftWall.position.set(-w/2 + 0.12, 0.58 + builtH/2, 0); leftWall.castShadow = true;
     const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.24, builtH, d), wallMat); rightWall.position.set(w/2 - 0.12, 0.58 + builtH/2, 0); rightWall.castShadow = true;
-    const frontL = new THREE.Mesh(new THREE.BoxGeometry(w * 0.36, builtH, 0.24), wallMat); frontL.position.set(-w * 0.32, 0.58 + builtH/2, d/2 - 0.12); frontL.castShadow = true;
-    const frontR = new THREE.Mesh(new THREE.BoxGeometry(w * 0.36, builtH, 0.24), wallMat); frontR.position.set(w * 0.32, 0.58 + builtH/2, d/2 - 0.12); frontR.castShadow = true;
-    group.add(backWall, leftWall, rightWall, frontL, frontR);
+    // Façade avant fermée proprement (avec trumeau central au-dessus de la porte)
+    const frontFull = new THREE.Mesh(new THREE.BoxGeometry(w, builtH, 0.24), wallMat);
+    frontFull.position.set(0, 0.58 + builtH/2, d/2 - 0.12);
+    frontFull.castShadow = true;
+    group.add(backWall, leftWall, rightWall, frontFull);
 
     // Dalles d'étages intermédiaires + fenêtres encadrées sur les 4 façades + cage d'escalier
     const frameMat = bimMat({ color: trimColorNum, roughness: 0.45 });
@@ -1243,7 +1245,7 @@
       plank.position.set(0, 0.58 + builtH * 0.65, -d/2 - 0.55); group.add(plank);
     }
 
-    // Stage 4: Charpente + Pignons fermés + Couverture à débords et faîtière
+    // Stage 4: Charpente + Pignons fermés + Couverture complète jointive au faîtage
     if (st.toiture >= 15 && appState.viewMode === 'ext') {
       const roofY = 0.58 + totalWallH;
       const rType = matsCfg.roofType || '2_pentes';
@@ -1260,16 +1262,14 @@
           const king = new THREE.Mesh(new THREE.BoxGeometry(0.14, ridgeH, 0.14), trussMat);
           king.position.set(tx, roofY + ridgeH / 2, 0);
           const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat);
-          r1.position.set(tx, roofY + ridgeH / 2, -halfSpan / 2); r1.rotation.x = -slopeAngle;
+          r1.position.set(tx, roofY + ridgeH / 2, -halfSpan / 2); r1.rotation.x = slopeAngle;
           const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat);
-          r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = slopeAngle;
+          r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = -slopeAngle;
           group.add(tie, king, r1, r2);
         }
-        const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.75, 0.2, 0.24), frameMat);
-        ridge.position.set(0, roofY + ridgeH + 0.08, 0); group.add(ridge);
 
-        // Pignons triangulaires maçonnés aux extrémités gauche et droite pour fermer le volume sous toiture
-        if (rType === '2_pentes' && st.toiture >= 40) {
+        // Pignons triangulaires pleins aux extrémités gauche et droite
+        if (rType === '2_pentes' && st.toiture >= 35) {
           const gableShape = new THREE.Shape();
           gableShape.moveTo(-d / 2, 0);
           gableShape.lineTo(d / 2, 0);
@@ -1292,7 +1292,8 @@
           color: roofColorNum,
           roughness: 0.5,
           transparent: isCut,
-          opacity: isCut ? 0.26 : 1.0
+          opacity: isCut ? 0.26 : 1.0,
+          side: THREE.DoubleSide
         }, zn);
         if (rType === 'terrasse') {
           const flat = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), roofMat);
@@ -1302,13 +1303,15 @@
           hip.rotation.y = Math.PI / 4; hip.position.y = roofY + (ridgeH + 0.3)/2; hip.castShadow = !isCut; group.add(hip);
         } else {
           const covW = (st.toiture / 100) * (w + 0.8);
-          const s1 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.14, slopeLen + 0.25), roofMat);
-          s1.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.08, -halfSpan / 2);
-          s1.rotation.x = -slopeAngle; s1.castShadow = !isCut;
-          const s2 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.14, slopeLen + 0.25), roofMat);
-          s2.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.08, halfSpan / 2);
-          s2.rotation.x = slopeAngle; s2.castShadow = !isCut;
-          group.add(s1, s2);
+          const s1 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.35), roofMat);
+          s1.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.06, -halfSpan / 2);
+          s1.rotation.x = slopeAngle; s1.castShadow = !isCut;
+          const s2 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.35), roofMat);
+          s2.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.06, halfSpan / 2);
+          s2.rotation.x = -slopeAngle; s2.castShadow = !isCut;
+          const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(covW + 0.1, 0.2, 0.28), frameMat);
+          ridgeCap.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH + 0.06, 0);
+          group.add(s1, s2, ridgeCap);
         }
       }
     }
