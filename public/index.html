@@ -974,24 +974,26 @@
       buildUndergroundMEP();
     }
 
-    // Route d'accès en bordure avant du terrain (ne traverse jamais les bâtiments !)
-    const hasActiveProject = Boolean(proj && proj.id && proj.id !== "empty");
-    const showDefaultRoad = hasActiveProject && proj?.siteConfig?.includeRoads === true;
-    if (showDefaultRoad) {
-    const hasActiveRoad = Boolean(proj && proj.id && proj.id !== "empty" && proj?.siteConfig?.includeRoads === true && Array.isArray(proj?.siteConfig?.roads) && proj.siteConfig.roads.length > 0);
+    // Route d'accès en bordure avant du terrain (uniquement si activée dans siteConfig)
+    const hasActiveRoad = Boolean(
+      project &&
+      project.id &&
+      project.id !== "empty" &&
+      project.siteConfig &&
+      project.siteConfig.includeRoads === true &&
+      Array.isArray(project.siteConfig.roads) &&
+      project.siteConfig.roads.length > 0
+    );
     if (hasActiveRoad) {
-
-
-        const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88, transparent: appState.showUnderground, opacity: appState.showUnderground ? 0.45 : 1 });
-        const roadFront = new THREE.Mesh(new THREE.BoxGeometry(64, 0.08, 4.6), roadMat);
-        roadFront.position.set(0, 0.01, 18.5); roadFront.receiveShadow = true;
-        const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-        for (let dx = -28; dx <= 28; dx += 4) {
-          const dash = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.02, 0.14), dashMat);
-          dash.position.set(dx, 0.06, 18.5); scene.add(dash);
-        }
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88, transparent: appState.showUnderground, opacity: appState.showUnderground ? 0.45 : 1 });
+      const roadFront = new THREE.Mesh(new THREE.BoxGeometry(64, 0.08, 4.6), roadMat);
+      roadFront.position.set(0, 0.01, 18.5); roadFront.receiveShadow = true;
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      for (let dx = -28; dx <= 28; dx += 4) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.02, 0.14), dashMat);
+        dash.position.set(dx, 0.06, 18.5); scene.add(dash);
+      }
       scene.add(roadFront);
-    }
     }
 
     const siteFinished = isSiteFinished(project);
