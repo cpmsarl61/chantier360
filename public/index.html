@@ -2701,6 +2701,111 @@
             desc: `${rName} · ${v.name}`
           }));
 
+          
+// --- BUILD ZONES FROM SITE CONFIG ---
+function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
+  const sc = v && v.siteConfig ? v.siteConfig : null;
+  if (!sc) return baseZones;
+  const out = [];
+  const mainRoomObjs = roomNames.map((rName, idx) => {
+    const w0 = (sc.buildings && sc.buildings[0] && sc.buildings[0].width) || 14;
+    const d0 = (sc.buildings && sc.buildings[0] && sc.buildings[0].depth) || 10;
+    const cols = Math.max(1, Math.ceil(Math.sqrt(roomNames.length)));
+    const rows = Math.max(1, Math.ceil(roomNames.length / cols));
+    return {
+      id: "rm_" + Date.now() + "_" + idx,
+      name: rName,
+      dx: Number((-w0 / 2 + ((idx % cols) + 0.5) * (w0 / cols)).toFixed(2)),
+      dz: Number((-d0 / 2 + (Math.floor(idx / cols) + 0.5) * (d0 / rows)).toFixed(2)),
+      desc: rName + " · " + (v.name || "Chantier")
+    };
+  });
+
+  if (sc.includeBuildings !== false && Array.isArray(sc.buildings) && sc.buildings.length > 0) {
+    sc.buildings.forEach((b, idx) => {
+      out.push({
+        id: b.id || ("zn_b_" + Date.now() + "_" + idx),
+        name: b.name || ("Bâtiment " + (idx + 1)),
+        kind: "ouvrage",
+        category: b.category || "RESIDENTIAL",
+        floors: Math.max(1, Number(b.floors) || floors || 1),
+        x: Number(b.x) || 0,
+        z: Number(b.z) || 0,
+        w: Math.max(2, Number(b.width) || 12),
+        d: Math.max(2, Number(b.depth) || 9),
+        rotationDeg: Number(b.rotationDeg) || 0,
+        rooms: idx === 0 ? mainRoomObjs : []
+      });
+    });
+  } else if (sc.includeBuildings === false) {
+    // Aucun bâtiment ajouté si décoché
+  } else {
+    out.push(...baseZones);
+  }
+
+  if (sc.includeRoads === true && Array.isArray(sc.roads) && sc.roads.length > 0) {
+    sc.roads.forEach((r, idx) => {
+      const rot = Number(r.rotationDeg) || 0;
+      const isRotated = Math.abs(Math.sin((rot * Math.PI) / 180)) > 0.5;
+      const len = Math.max(5, Number(r.length) || 60);
+      const wid = Math.max(2, Number(r.width) || 7);
+      out.push({
+        id: r.id || ("zn_r_" + Date.now() + "_" + idx),
+        name: r.name || ("Route " + (idx + 1)),
+        kind: "route",
+        floors: 1,
+        x: Number(r.x) || 0,
+        z: Number(r.z) || 0,
+        w: isRotated ? wid : Math.min(80, len),
+        d: isRotated ? Math.min(80, len) : wid,
+        roadLength: len,
+        roadWidth: wid,
+        surface: r.surface || "ASPHALT",
+        rotationDeg: rot,
+        hasBridge: Boolean(r.hasBridge),
+        bridgeCount: Number(r.bridgeCount) || 0,
+        bridgeType: r.bridgeType || "BEAM",
+        bridgeCrossing: r.bridgeCrossing || "",
+        intersectionType: r.intersectionType || "NONE",
+        intersectionCount: Number(r.intersectionCount) || 0,
+        rooms: []
+      });
+    });
+  }
+
+  if (Array.isArray(sc.otherComponents) && sc.otherComponents.length > 0) {
+    sc.otherComponents.forEach((c, idx) => {
+      out.push({
+        id: c.id || ("zn_c_" + Date.now() + "_" + idx),
+        name: c.label || ("Composant " + (idx + 1)),
+        kind: c.kind === "DRAINAGE" ? "reseau" : (c.kind === "YARD" ? "logistique" : "ouvrage"),
+        floors: 1,
+        x: Number(c.x) || 0,
+        z: Number(c.z) || 10,
+        w: Math.max(1, Number(c.width) || 16),
+        d: Math.max(0.5, Number(c.depth) || 2),
+        rooms: []
+      });
+    });
+  }
+
+  if (out.length === 0 && sc.includeBuildings === false && sc.includeRoads !== true) {
+    out.push({
+      id: "zn_parcel_" + Date.now(),
+      name: (sc.parcelNumber ? "Parcelle " + sc.parcelNumber : (v.name || "Emprise chantier")),
+      kind: "logistique",
+      floors: 1,
+      x: 0,
+      z: 0,
+      w: Math.max(5, Number(sc.parcelWidth) || 30),
+      d: Math.max(5, Number(sc.parcelDepth) || 20),
+      rooms: []
+    });
+  }
+
+  return out;
+}
+
           const mainZoneName = v.name || 'Ouvrage principal';
           const zones = [{ id: 'zn1_' + Date.now(), name: mainZoneName, kind: defaultKind, floors, x: 0, z: 0, w: mainW, d: mainD, rooms }];
           if (document.querySelector('#modalForm [name="withBaseVie"]')?.checked) {
