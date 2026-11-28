@@ -1216,6 +1216,69 @@
   }
 
   // --- TYPOLOGY 1: BÂTIMENT (Simple RDC ou R+1/R+2/R+3, pièces personnalisées, escalier, meubles) ---
+  function buildRoofByStyle(targetGroup, w, d, roofY, roofStyle, roofMat, trimMat) {
+    const style = (roofStyle || 'chinois').toLowerCase();
+    const rGroup = new THREE.Group();
+    rGroup.position.set(0, roofY, 0);
+
+    if (style === 'flat' || style === 'terrasse') {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.24, d + 0.5), roofMat);
+      slab.position.y = 0.12; slab.castShadow = true; slab.receiveShadow = true;
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.45, d + 0.6), trimMat);
+      parapet.position.y = 0.36;
+      const innerCut = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.48, d - 0.1), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 }));
+      innerCut.position.y = 0.37;
+      rGroup.add(slab, parapet, innerCut);
+      targetGroup.add(rGroup);
+      return;
+    }
+
+    const isAmer = style.includes('americ');
+    const isCorr = style.includes('corr');
+    const pitchH = isAmer ? 1.85 : isCorr ? 1.15 : 1.45;
+    const slopeLen = Math.hypot(d * 0.54, pitchH);
+    const angleX = Math.atan2(pitchH, d * 0.52);
+
+    const frontSlope = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.14, slopeLen), roofMat);
+    frontSlope.position.set(0, pitchH * 0.5, d * 0.26);
+    frontSlope.rotation.x = angleX;
+    frontSlope.castShadow = true; frontSlope.receiveShadow = true;
+
+    const backSlope = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.14, slopeLen), roofMat);
+    backSlope.position.set(0, pitchH * 0.5, -d * 0.26);
+    backSlope.rotation.x = -angleX;
+    backSlope.castShadow = true; backSlope.receiveShadow = true;
+
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.18, 0.24), trimMat);
+    ridge.position.set(0, pitchH + 0.04, 0);
+    ridge.castShadow = true;
+    rGroup.add(frontSlope, backSlope, ridge);
+
+    if (style.includes('chin')) {
+      [-w / 2 - 0.35, w / 2 + 0.35].forEach(ex => {
+        const eaveTip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, d + 0.7), trimMat);
+        eaveTip.position.set(ex, 0.26, 0);
+        eaveTip.rotation.z = ex < 0 ? 0.28 : -0.28;
+        eaveTip.castShadow = true;
+        rGroup.add(eaveTip);
+      });
+    } else if (isAmer) {
+      const dormer = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 1.3), trimMat);
+      dormer.position.set(0, pitchH * 0.62, d * 0.25);
+      dormer.castShadow = true;
+      const dormerRoof = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 1.55), roofMat);
+      dormerRoof.position.set(0, pitchH * 0.62 + 0.52, d * 0.25);
+      dormerRoof.rotation.x = 0.35;
+      rGroup.add(dormer, dormerRoof);
+    } else if (isCorr) {
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(w + 0.85, 0.16, d + 0.85), trimMat);
+      fascia.position.y = 0.08;
+      rGroup.add(fascia);
+    }
+
+    targetGroup.add(rGroup);
+  }
+
   function buildBIMOuvrage(group, zone, w, d, st) {
     const zn = zone.name;
     const floors = Math.max(1, Math.min(4, Number(zone.floors || 1)));
@@ -3117,6 +3180,13 @@
       <div class="grid grid-cols-2 gap-2">
         ${inputField('floors', 'Niveaux / Étages (1=RDC, 2=R+1…)', p.floors || initialMeta.floors, 'number', 'min="1" max="5"')}
         ${inputField('roomsCsv', 'Pièces / Compartiments (séparés par virgule)', initialMeta.defaultRooms.join(', '), 'text')}
+      ${selectField('roofStyle', 'Type de toiture', [
+        { v: 'chinois', t: 'Toiture Chinois (avant-toits relevés & faîtage)' },
+        { v: 'americain', t: 'Toiture Américain (forte pente & lucarne)' },
+        { v: 'correen', t: 'Toiture Corréen (versants nets & couronnement)' },
+        { v: 'gable', t: 'Deux pentes classique' },
+        { v: 'flat', t: 'Toiture terrasse / acrotère' }
+      ], p.roofStyle || (p.zones && p.zones[0] && p.zones[0].roofStyle) || 'chinois')}
       </div>
       <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-1.5 text-xs">
         <span class="font-bold text-slate-700">Zones annexes optionnelles (non créées par défaut) :</span>
