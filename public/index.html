@@ -1245,7 +1245,7 @@
       plank.position.set(0, 0.58 + builtH * 0.65, -d/2 - 0.55); group.add(plank);
     }
 
-    // Stage 4: Charpente + Pignons fermés + Couverture complète jointive au faîtage
+    // Stage 4: Charpente + Pignons fermés + Couverture en Λ (2 pentes jointives au faîtage)
     if (st.toiture >= 15 && appState.viewMode === 'ext') {
       const roofY = 0.58 + totalWallH;
       const rType = matsCfg.roofType || '2_pentes';
@@ -1261,10 +1261,11 @@
           tie.position.set(tx, roofY + 0.09, 0);
           const king = new THREE.Mesh(new THREE.BoxGeometry(0.14, ridgeH, 0.14), trussMat);
           king.position.set(tx, roofY + ridgeH / 2, 0);
+          // -slopeAngle pour z < 0 et +slopeAngle pour z > 0 -> forme bien un toit en Λ
           const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat);
-          r1.position.set(tx, roofY + ridgeH / 2, -halfSpan / 2); r1.rotation.x = slopeAngle;
+          r1.position.set(tx, roofY + ridgeH / 2, -halfSpan / 2); r1.rotation.x = -slopeAngle;
           const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat);
-          r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = -slopeAngle;
+          r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = slopeAngle;
           group.add(tie, king, r1, r2);
         }
 
@@ -1303,14 +1304,14 @@
           hip.rotation.y = Math.PI / 4; hip.position.y = roofY + (ridgeH + 0.3)/2; hip.castShadow = !isCut; group.add(hip);
         } else {
           const covW = (st.toiture / 100) * (w + 0.8);
-          const s1 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.35), roofMat);
-          s1.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.06, -halfSpan / 2);
-          s1.rotation.x = slopeAngle; s1.castShadow = !isCut;
-          const s2 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.35), roofMat);
-          s2.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.06, halfSpan / 2);
-          s2.rotation.x = -slopeAngle; s2.castShadow = !isCut;
-          const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(covW + 0.1, 0.2, 0.28), frameMat);
-          ridgeCap.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH + 0.06, 0);
+          const s1 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.22), roofMat);
+          s1.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.16, -halfSpan / 2);
+          s1.rotation.x = -slopeAngle; s1.castShadow = !isCut;
+          const s2 = new THREE.Mesh(new THREE.BoxGeometry(covW, 0.16, slopeLen + 0.22), roofMat);
+          s2.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH / 2 + 0.16, halfSpan / 2);
+          s2.rotation.x = slopeAngle; s2.castShadow = !isCut;
+          const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(covW + 0.1, 0.22, 0.3), frameMat);
+          ridgeCap.position.set(-(w + 0.8 - covW)/2, roofY + ridgeH + 0.18, 0);
           group.add(s1, s2, ridgeCap);
         }
       }
