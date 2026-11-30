@@ -929,7 +929,7 @@
     zoneMeshes = []; equipMeshes = []; roomMeshes = []; pinMeshes = [];
     animatedVehicles = []; animatedExcavators = []; animatedWorkers = [];
     craneJib = null; craneTrolley = null;
-    clipPlane.constant = appState.cutHeight;
+    clipPlane.constant = (appState.viewMode === "ext" && appState.cutHeight >= 13.5) ? 60 : appState.cutHeight;
 
     const project = getProject();
 
@@ -1438,7 +1438,55 @@
       });
     }
 
-    // Stage 5: Couloir central, cloisons intérieures, portes alignées sur le couloir et mobilier
+    // Stage 4: Toiture selon matsCfg.roofType (2_pentes, 4_pentes, metallique, terrasse)
+    if (st.toiture >= 15 && (appState.viewMode === 'ext' || appState.viewMode === 'xray')) {
+      const roofY = 0.58 + totalWallH;
+      const rType = String(matsCfg.roofType || '2_pentes').toLowerCase();
+      const isXrayR = appState.viewMode === 'xray';
+      const isMetal = rType === 'metallique';
+      const roofMat = bimMat({ map: (isMetal || rType === '2_pentes') ? TEX.corrugated : null, color: roofColorNum, roughness: isMetal ? 0.35 : 0.65, metalness: isMetal ? 0.6 : 0.15, transparent: isXrayR, opacity: isXrayR ? 0.28 : 1, side: THREE.DoubleSide }, zn);
+      const trussMat = bimMat({ color: isMetal ? 0x334155 : 0x78350f, metalness: isMetal ? 0.55 : 0.1 });
+      const ov = 0.45;
+      if (rType === 'terrasse') {
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(w + 0.36, 0.26, d + 0.36), roofMat);
+        deck.position.set(0, roofY + 0.13, 0); deck.castShadow = true; deck.receiveShadow = true; group.add(deck);
+        [[0, -d/2 - 0.09, w + 0.36, 0.18], [0, d/2 + 0.09, w + 0.36, 0.18], [-w/2 - 0.09, 0, 0.18, d + 0.36], [w/2 + 0.09, 0, 0.18, d + 0.36]].forEach(([px, pz, pw, pd]) => {
+          const para = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.65, pd), roofMat);
+          para.position.set(px, roofY + 0.26 + 0.325, pz); para.castShadow = true; group.add(para);
+        });
+      } else if (rType === '4_pentes') {
+        const ridgeH = Math.max(1.9, Math.min(w, d) * 0.25);
+        const rad = Math.hypot(w / 2 + ov, d / 2 + ov );
+        const coneGeo = new THREE.ConeGeometry(rad, ridgeH, 4);
+        coneGeo.rotateY(Math.PI / 4);
+        const hip = new THREE.Mesh(coneGeo, roofMat);
+        hip.scale.set((w + ov * 2) / (Math.SQRT2 * rad), 1, (d + ov * 2) / (Math.SQRT2 * rad));
+        hip.position.set(0, roofY + ridgeH / 2, 0); hip.castShadow = true; hip.receiveShadow = true;
+        group.add(hip);
+      } else {
+        const ridgeH = isMetal ? 1.6 : 2.1;
+        const halfSpan = d / 2 + ov;
+        const slopeLen = Math.hypot(halfSpan, ridgeH);
+        const slopeAng = Math.atan2(ridgeH, halfSpan);
+        for (let tx = -w / 2 + 1.0; tx <= w / 2 - 1.0; tx += 3.0) {
+          const tie = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, d + 0.2), trussMat); tie.position.set(tx, roofY + 0.09, 0);
+          const king = new THREE.Mesh(new THREE.BoxGeometry(0.14, ridgeH, 0.14), trussMat); king.position.set(tx, roofY + ridgeH / 2, 0);
+          const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat); r1.position.set(tx, roofY + ridgeH / 2, -halfSpan / 2); r1.rotation.x = -slopeAng;
+          const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat); r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = slopeAng;
+          group.add(tie, king, r1, r2);
+        }
+        const gShape = new THREE.Shape(); gShape.moveTo(-d / 2, 0); gShape.lineTo(d / 2, 0); gShape.lineTo(0, ridgeH); gShape.closePath();
+        const gGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.22, bevelEnabled: false }); gGeo.rotateY(Math.PI / 2);
+        const gL = new THREE.Mesh(gGeo, wallMat); gL.position.set(-w / 2, roofY, 0);
+        const gR = new THREE.Mesh(gGeo, wallMat); gR.position.set(w / 2 - 0.22, roofY, 0);
+        const pN = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, slopeLen), roofMat); pN.position.set(0, roofY + ridgeH / 2 + 0.08, -halfSpan / 2); pN.rotation.x = -slopeAng; pN.castShadow = true;
+        const pS = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, slopeLen), roofMat); pS.position.set(0, roofY + ridgeH / 2 + 0.08, halfSpan / 2); pS.rotation.x = slopeAng; pS.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2 + 0.1, 0.22, 0.34), trussMat); cap.position.set(0, roofY + ridgeH + 0.14, 0);
+        group.add(gL, gR, pN, pS, cap);
+      }
+    }
+
+   // Stage 5: Couloir central, cloisons intérieures, portes alignées sur le couloir et mobilier
     if (st.second_oeuvre >= 15) {
       const partH = Math.min(2.45, (st.second_oeuvre / 100) * 2.45);
       const doorH = Math.min(2.05, partH);
@@ -3944,7 +3992,7 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
     document.getElementById('viewModeCut').onclick = () => { appState.viewMode = 'cut'; appState.cutHeight = 3.2; clipPlane.constant = 3.2; updateViewModeUI(); build3DSite(); };
     document.getElementById('viewModeXray').onclick = () => { appState.viewMode = 'xray'; appState.cutHeight = 14; clipPlane.constant = 14; updateViewModeUI(); build3DSite(); };
     document.getElementById('bimColorMode').onchange = e => { appState.bimColorMode = e.target.value; build3DSite(); };
-    document.getElementById('cutPlaneSlider').oninput = e => { appState.cutHeight = +e.target.value; clipPlane.constant = appState.cutHeight; updateViewModeUI(); };
+    document.getElementById('cutPlaneSlider').oninput = e => { appState.cutHeight = +e.target.value; clipPlane.constant = (appState.viewMode === "ext" && appState.cutHeight >= 13.5) ? 60 : appState.cutHeight; updateViewModeUI(); };
 
     // Engineering Tools
     document.getElementById('toolSelect').onclick = () => { appState.activeTool = 'select'; updateViewModeUI(); };
