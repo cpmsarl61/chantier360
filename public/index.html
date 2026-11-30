@@ -3882,13 +3882,6 @@
     { key: 'livraison', pct: 100, code: 'ÉTAPE 6', label: 'Finitions & Livraison', desc: 'Revêtements, peinture, équipements complets, OPR et remise des clés' }
   ];
 
-  function computeProjectEvolutionPct(proj) {
-    const tasks = Array.isArray(proj && proj.tasks) ? proj.tasks : [];
-    if (!tasks.length) return 100;
-    const sum = tasks.reduce((acc, t) => acc + Math.max(0, Math.min(100, Number(t.progress) || 0)), 0);
-    return Math.round(sum / tasks.length);
-  }
-
   function getStageInfoForPct(pct) {
     const p = Math.max(0, Math.min(100, Number(pct) || 0));
     for (let i = 0; i < ARCH_DELIVERY_STAGES.length; i++) {
@@ -3900,21 +3893,23 @@
   function buildModelConstructionPlan(proj, zone, budgetTotal) {
     const bgt = Number(budgetTotal || (proj && proj.budget) || 350000000);
     const fl = Math.max(1, Number((zone && zone.floors) || (proj && proj.floors) || 1));
-    const w = Math.max(6, Number((zone && zone.w) || 16));
-    const d = Math.max(6, Number((zone && zone.d) || 12));
+    const w = Math.max(6, Number((zone && zone.w) || 15));
+    const d = Math.max(6, Number((zone && zone.d) || 11));
+    const areaPerFloor = (w * d).toFixed(0);
+    const totalArea = (w * d * fl).toFixed(0);
     const modelLabel = String((zone && zone.modelLabel) || (proj && proj.archModelLabel) || (zone && zone.name) || (proj && proj.name) || 'Modèle Architectural');
     const style = String((zone && zone.archStyle) || 'villa_veranda');
     const roof = String((zone && zone.roofType) || (proj && proj.materials && proj.materials.roofType) || '4_pentes');
-    const layout = getDetailedFloorLayout(proj, zone, 1);
-    const roomNames = layout.rooms.map(r => r.name);
+    const layoutRDC = getDetailedFloorLayout(proj, zone, 1);
+    const roomNames = layoutRDC.rooms.map(r => r.name);
 
     const phases = [
-      { stage: 'terrassement', name: '[' + modelLabel + '] Étape 1 — Implantation géomètre, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.09 },
+      { stage: 'terrassement', name: '[' + modelLabel + '] Étape 1 — Implantation géomètre, décapage & terrassement (' + areaPerFloor + ' m² au sol)', pct: 0.09 },
       { stage: 'fondations', name: '[' + modelLabel + '] Étape 2 — Fouilles, béton de propreté, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.16 },
-      { stage: 'gros_oeuvre', name: '[' + modelLabel + '] Étape 3 — Structure BA : poteaux, poutres, escaliers & planchers (' + fl + ' niv. · ' + style.replace(/_/g, ' ') + ')', pct: 0.27 },
+      { stage: 'gros_oeuvre', name: '[' + modelLabel + '] Étape 3 — Structure BA : poteaux, poutres, escaliers & planchers (' + fl + ' niv. · ' + totalArea + ' m²)', pct: 0.27 },
       { stage: 'toiture', name: '[' + modelLabel + '] Étape 4 — Charpente, couverture (' + roof.replace(/_/g, ' ') + '), zinguerie & hors d\'eau', pct: 0.14 },
-      { stage: 'second_oeuvre', name: '[' + modelLabel + '] Étape 5 — Cloisons, compartiments (' + roomNames.join(', ') + ') & réseaux MEP', pct: 0.18 },
-      { stage: 'second_oeuvre', name: '[' + modelLabel + '] Étape 6 — Finitions, menuiseries, équipements, contrôle OPR & livraison', pct: 0.16 }
+      { stage: 'second_oeuvre', name: '[' + modelLabel + '] Étape 5 — Cloisons & compartiments (' + roomNames.slice(0, 6).join(', ') + ') & réseaux MEP', pct: 0.18 },
+      { stage: 'second_oeuvre', name: '[' + modelLabel + '] Étape 6 — Finitions, menuiseries, équipements complets, contrôle OPR & livraison', pct: 0.16 }
     ];
 
     const zId = (zone && zone.id) || null;
@@ -3940,8 +3935,8 @@
   }
 
   function getDetailedFloorLayout(proj, zone, floorNum = 1) {
-    const bW = Math.max(8, Number((zone && zone.w) || 16));
-    const bD = Math.max(7, Number((zone && zone.d) || 12));
+    const bW = Math.max(8, Number((zone && zone.w) || 15));
+    const bD = Math.max(7, Number((zone && zone.d) || 11));
     const style = String((zone && zone.archStyle) || '').toLowerCase();
     const pType = String((proj && proj.type) || '').toLowerCase();
     const flTotal = Math.max(1, Number((zone && zone.floors) || (proj && proj.floors) || 1));
@@ -4018,11 +4013,16 @@
       ];
     }
 
+    // Ne remplacer les noms que si l'utilisateur a saisi de vrais noms personnalisés (ignorer les libellés génériques "Espace 1", "Espace 2", "Hall / Salon")
+    const genericLabels = ['espace 1', 'espace 2', 'espace 3', 'hall / salon', 'bureau / chambre', 'sanitaires', 'pièce 1', 'pièce 2'];
     if (zone && Array.isArray(zone.rooms) && zone.rooms.length > 0) {
       zone.rooms.forEach((customRm, idx) => {
         if (rooms[idx]) {
-          rooms[idx].name = typeof customRm === 'string' ? customRm : ((customRm && customRm.name) || rooms[idx].name);
-          if (typeof customRm === 'object' && customRm && customRm.desc) rooms[idx].desc = customRm.desc;
+          const rawName = typeof customRm === 'string' ? customRm : ((customRm && customRm.name) || '');
+          if (rawName && !genericLabels.includes(rawName.trim().toLowerCase())) {
+            rooms[idx].name = rawName.trim();
+            if (typeof customRm === 'object' && customRm && customRm.desc) rooms[idx].desc = customRm.desc;
+          }
         }
       });
     }
@@ -4153,7 +4153,6 @@
     ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
     ctx.lineWidth = 1.1;
 
-    // L'escalier structurel apparaît dès le Gros Œuvre (>= 35%)
     if (rm.kind === 'stairs' && evolutionPct >= 35) {
       const pad = 8;
       const sx = rx + pad, sy = ry + pad, sw = Math.max(24, rw - pad * 2), sh = Math.max(28, rd - pad * 2);
@@ -4174,7 +4173,6 @@
       ctx.stroke();
     }
 
-    // Les portes battantes apparaissent au Second Œuvre (>= 72%)
     if (evolutionPct >= 72) {
       ctx.strokeStyle = '#0284c7';
       ctx.lineWidth = 1.3;
@@ -4188,7 +4186,6 @@
       }
     }
 
-    // Le mobilier et les équipements complets apparaissent à la phase Finitions / Livraison (>= 88%)
     if (evolutionPct >= 88) {
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 1.1;
@@ -4265,11 +4262,9 @@
     canvas.height = Math.round(cssH * dpr);
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
 
-    // Fond papier calque DAO
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, baseW, baseH);
 
-    // Grille millimétrée
     ctx.strokeStyle = '#f1f5f9';
     ctx.lineWidth = 0.8;
     for (let gx = 16; gx < baseW - 16; gx += 16) {
@@ -4279,7 +4274,6 @@
       ctx.beginPath(); ctx.moveTo(16, gy); ctx.lineTo(baseW - 16, gy); ctx.stroke();
     }
 
-    // Double cadre de planche d'exécution
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.4;
     ctx.strokeRect(8, 8, baseW - 16, baseH - 16);
@@ -4289,8 +4283,8 @@
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
     const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || {
       name: proj.name || 'Ouvrage principal',
-      w: 16,
-      d: 12,
+      w: 15,
+      d: 11,
       floors: proj.floors || 1,
       rooms: []
     };
@@ -4309,7 +4303,6 @@
     const mLeft = 120 + (availW - mPxW) / 2;
     const mTop = 94 + (availH - mPxD) / 2;
 
-    // En-tête technique
     const modelName = (mainZ && mainZ.modelLabel) || proj.archModelLabel || proj.name || 'CHANTIER';
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 14px sans-serif';
@@ -4326,7 +4319,6 @@
       47
     );
 
-    // Rose des vents (Nord)
     const nx = baseW - 48, ny = 38;
     ctx.save();
     ctx.strokeStyle = '#0f172a';
@@ -4338,10 +4330,8 @@
     ctx.fillText('N', nx - 3.5, ny - 16);
     ctx.restore();
 
-    // Trame structurelle (poteaux apparaissent dès Étape 2 Fondations >= 20%)
     drawStructuralAxes(ctx, mLeft, mTop, mPxW, mPxD, evolutionPct >= 20);
 
-    // Ligne de coupe A — A'
     ctx.save();
     ctx.strokeStyle = '#dc2626';
     ctx.setLineDash([8, 4, 2, 4]);
@@ -4358,13 +4348,10 @@
     ctx.fillText('A\'', mLeft + mPxW + 31, cutY + 4);
     ctx.restore();
 
-    // Fond emprise selon l'étape
     if (evolutionPct < 20) {
-      // Étape 1 : Terrassement & Fouilles (emprise terre/implantation en pointillés)
       ctx.fillStyle = '#fef3c7';
       ctx.fillRect(mLeft, mTop, mPxW, mPxD);
     } else if (evolutionPct < 35) {
-      // Étape 2 : Fondations & Dallage béton
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(mLeft, mTop, mPxW, mPxD);
     } else {
@@ -4399,7 +4386,6 @@
 
       drawRoomArchitecturalSymbols(ctx, rm, rx, ry, rw, rd, evolutionPct);
 
-      // Tracé des cloisons selon l'étape (pointillé en implantation/fondations, trait plein dès cloisonnement)
       ctx.save();
       if (evolutionPct < 55) {
         ctx.strokeStyle = '#94a3b8';
@@ -4413,7 +4399,6 @@
       ctx.strokeRect(rx, ry, rw, rd);
       ctx.restore();
 
-      // Étiquette pièce toujours lisible (indique "Projeté" avant cloisonnement, "Réalisé" après)
       const statusTag = evolutionPct < 55 ? ' [Implantation]' : (evolutionPct < 100 ? ' [En cours]' : ' [Livré]');
       const titleTxt = rm.code + ' · ' + rm.name;
       const subTxt = rm.dimW.toFixed(1) + 'm × ' + rm.dimD.toFixed(1) + 'm · ' + rm.areaM2.toFixed(1) + ' m²' + statusTag;
@@ -4426,22 +4411,21 @@
       const bx = rx + 5;
       const by = ry + 5;
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.93)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
       ctx.fillRect(bx, by, boxW, boxH);
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 0.8;
       ctx.strokeRect(bx, by, boxW, boxH);
 
       ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = 'bold 9.5px sans-serif';
       ctx.fillText(titleTxt, bx + 5, by + 12, Math.max(20, boxW - 8));
 
       ctx.fillStyle = evolutionPct === 100 ? '#15803d' : '#0369a1';
-      ctx.font = 'bold 9px sans-serif';
+      ctx.font = 'bold 8.5px sans-serif';
       ctx.fillText(subTxt, bx + 5, by + 24, Math.max(20, boxW - 8));
     });
 
-    // Enveloppe extérieure (trait pointillé en terrassement, fondations en étape 2, murs porteurs épais dès étape 3)
     ctx.save();
     if (evolutionPct < 20) {
       ctx.strokeStyle = '#d97706';
@@ -4462,7 +4446,6 @@
     }
     ctx.restore();
 
-    // Baies vitrées & fenêtres posées à partir de l'étape Second Œuvre (>= 72%)
     if (evolutionPct >= 72) {
       ctx.fillStyle = '#bae6fd';
       ctx.strokeStyle = '#0284c7';
@@ -4476,29 +4459,29 @@
       });
     }
 
-    // Tampon officiel de livraison à 100%
+    // Tampon officiel parfaitement centré à l'intérieur du bâtiment à 100%
     if (evolutionPct === 100) {
       ctx.save();
-      ctx.translate(mLeft + mPxW - 115, mTop + mPxD - 34);
-      ctx.rotate(-0.06);
-      ctx.fillStyle = 'rgba(22, 163, 74, 0.12)';
+      const stampW = 198;
+      const stampH = 26;
+      const stampX = mLeft + mPxW - stampW - 14;
+      const stampY = mTop + mPxD - stampH - 12;
+      ctx.fillStyle = 'rgba(240, 253, 244, 0.94)';
       ctx.strokeStyle = '#15803d';
       ctx.lineWidth = 2;
-      ctx.fillRect(0, 0, 195, 26);
-      ctx.strokeRect(0, 0, 195, 26);
+      ctx.fillRect(stampX, stampY, stampW, stampH);
+      ctx.strokeRect(stampX, stampY, stampW, stampH);
       ctx.fillStyle = '#15803d';
-      ctx.font = 'bold 10.5px sans-serif';
-      ctx.fillText('✓ LIVRAISON CLÉ EN MAIN (100%)', 10, 17);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('✓ LIVRAISON CLÉ EN MAIN (100%)', stampX + 10, stampY + 17);
       ctx.restore();
     }
 
-    // Cotations extérieures
     drawDimensionLine(ctx, mLeft, mTop, mLeft + mPxW, mTop, 'Longueur Façade : ' + bW.toFixed(2) + ' m', -18);
     drawDimensionLine(ctx, mLeft, mTop + mPxD, mLeft + mPxW, mTop + mPxD, bW.toFixed(2) + ' m', 18);
     drawDimensionLine(ctx, mLeft, mTop, mLeft, mTop + mPxD, 'Profondeur : ' + bD.toFixed(2) + ' m', -20);
     drawDimensionLine(ctx, mLeft + mPxW, mTop, mLeft + mPxW, mTop + mPxD, bD.toFixed(2) + ' m', 20);
 
-    // FRISE CHRONOLOGIQUE DES 6 ÉTAPES D'ÉVOLUTION JUSQU'À LA LIVRAISON
     const tlY = baseH - 140;
     const tlW = baseW - 32;
     ctx.fillStyle = '#f8fafc';
@@ -4533,7 +4516,6 @@
       ctx.fillText(st.desc, sx + 7, tlY + 41, stepW - 12);
     });
 
-    // Cartouche professionnel en pied de planche
     const cartY = baseH - 86;
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(16, cartY, baseW - 32, 68);
@@ -4596,10 +4578,16 @@
     const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1 };
     const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
 
+    // Synchroniser les tâches si elles ne reflètent pas le nombre de niveaux actuel
+    if (!Array.isArray(proj.tasks) || proj.tasks.length === 0 || (proj.tasks[0] && String(proj.tasks[0].name).includes('149 m²'))) {
+      applyModelPlanToProject(proj, true);
+      if (typeof saveState === 'function') saveState();
+    }
+
     const floorImages = [];
     const offCanvas = document.createElement('canvas');
     for (let f = 1; f <= flCount; f++) {
-      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: f, zoom: 1.25, evolutionPct: 100 });
+      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: f, zoom: 1.2, evolutionPct: 100 });
       floorImages.push({
         floor: f,
         img: offCanvas.toDataURL('image/png'),
@@ -4607,64 +4595,64 @@
       });
     }
 
-    // Génération des vignettes d'évolution du chantier (Étape 1 à Étape 6 Livraison)
+    const captured3DViews = (typeof captureAllBuilding3DViews === 'function') ? captureAllBuilding3DViews(proj) : [];
+    const exterior3DViews = captured3DViews.filter(v => v.isExterior || v.isCutawayOverview);
+    const interiorRoom3DViews = captured3DViews.filter(v => !v.isExterior && !v.isCutawayOverview);
+
     const stageSnapshots = ARCH_DELIVERY_STAGES.map((st) => {
-      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: 1, zoom: 0.9, evolutionPct: st.pct });
+      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: 1, zoom: 0.85, evolutionPct: st.pct });
       return { ...st, img: offCanvas.toDataURL('image/png') };
     });
 
     const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
-    const win = window.open('', '_blank', 'width=1200,height=850');
+    const win = window.open('', '_blank', 'width=1240,height=860');
     if (!win) {
       toast('Autorisez les fenêtres pop-up pour générer le PDF.', 'error');
       return;
     }
 
+    // Chaque planche + son tableau tiennent proprement sur une page paysage
     const levelsHtml = floorImages.map((fi) =>
-      '<div style="page-break-after:always;margin-bottom:18px">' +
+      '<div style="page-break-after:always;margin-bottom:10px">' +
       '<h2>Planche Architecturale Finale (Livraison 100%) — Niveau R+' + (fi.floor - 1) + ' (' + fi.rooms.length + ' pièces &amp; compartiments)</h2>' +
-      '<img src="' + fi.img + '" alt="Plan Niveau R+' + (fi.floor - 1) + '">' +
+      '<img src="' + fi.img + '" alt="Plan Niveau R+' + (fi.floor - 1) + '" style="max-height:360px">' +
       '<table><thead><tr><th>Code</th><th>Zone</th><th>Pièce / Compartiment</th><th>Dimensions</th><th>Surface</th><th>Affectation &amp; Équipements</th></tr></thead><tbody>' +
       fi.rooms.map((r) => '<tr><td><strong>' + esc(r.code) + '</strong></td><td>' + esc(r.zoneGroup || '') + '</td><td><strong>' + esc(r.name) + '</strong></td><td>' + r.dimW.toFixed(2) + ' m × ' + r.dimD.toFixed(2) + ' m</td><td><strong>' + r.areaM2.toFixed(1) + ' m²</strong></td><td>' + esc(r.desc) + '</td></tr>').join('') +
       '</tbody></table></div>'
     ).join('');
 
-    const captured3DViews = (typeof captureAllBuilding3DViews === 'function') ? captureAllBuilding3DViews(proj) : [];
-    const exterior3DViews = captured3DViews.filter(v => v.isExterior || v.isCutawayOverview);
-    const interiorRoom3DViews = captured3DViews.filter(v => !v.isExterior && !v.isCutawayOverview);
-
     const physical3DViewsHtml = captured3DViews.length
-      ? '<div style="page-break-after:always;margin-bottom:18px">' +
-        '<h2>Vues Physiques du Bâtiment Fini — Extérieur &amp; Coupe Intérieure</h2>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">' +
+      ? '<div style="page-break-after:always;margin-bottom:12px">' +
+        '<h2>Vues Physiques du Bâtiment Fini — Extérieur &amp; Coupe Intérieure Ouverte</h2>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px">' +
         exterior3DViews.map((v) =>
           '<div style="border:1px solid #94a3b8;border-radius:6px;padding:6px;background:#f8fafc">' +
-          '<div style="font-size:11px;font-weight:700;margin-bottom:4px">' + esc(v.label) + '</div>' +
-          (v.img ? '<img src="' + v.img + '" style="max-height:190px;margin:0">' : '') +
+          '<div style="font-size:10.5px;font-weight:700;margin-bottom:4px">' + esc(v.label) + '</div>' +
+          (v.img ? '<img src="' + v.img + '" style="max-height:175px;margin:0">' : '') +
           '</div>'
         ).join('') +
         '</div>' +
         '<h2>Visite Intérieure Pièce par Pièce &amp; Compartiment par Compartiment (' + interiorRoom3DViews.length + ' compartiments)</h2>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
         interiorRoom3DViews.map((v) =>
-          '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:6px;background:#ffffff;page-break-inside:avoid">' +
-          '<div style="font-size:11px;font-weight:700;color:#0f172a;margin-bottom:2px">' + esc(v.label) + '</div>' +
-          (v.room ? '<div style="font-size:10px;color:#475569;margin-bottom:4px">Dimensions : ' + v.room.dimW.toFixed(2) + 'm × ' + v.room.dimD.toFixed(2) + 'm · ' + esc(v.room.desc) + '</div>' : '') +
-          (v.img ? '<img src="' + v.img + '" style="max-height:165px;margin:0">' : '') +
+          '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:5px;background:#ffffff;page-break-inside:avoid">' +
+          '<div style="font-size:10px;font-weight:700;color:#0f172a;margin-bottom:2px">' + esc(v.label) + '</div>' +
+          (v.room ? '<div style="font-size:9px;color:#475569;margin-bottom:3px">' + v.room.dimW.toFixed(2) + 'm × ' + v.room.dimD.toFixed(2) + 'm · ' + esc(v.room.desc) + '</div>' : '') +
+          (v.img ? '<img src="' + v.img + '" style="max-height:140px;margin:0">' : '') +
           '</div>'
         ).join('') +
         '</div></div>'
       : '';
 
     const evolutionGridHtml =
-      '<div style="page-break-after:always;margin-bottom:18px">' +
+      '<div style="page-break-after:always;margin-bottom:10px">' +
       '<h2>Évolution Visuelle du Chantier (De l\'Implantation à la Livraison Clé en Main)</h2>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
       stageSnapshots.map((s) =>
-        '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px;background:#f8fafc">' +
-        '<div style="font-size:11.5px;font-weight:700;margin-bottom:4px">' + esc(s.code) + ' (' + s.pct + '%) — ' + esc(s.label) + '</div>' +
-        '<div style="font-size:10px;color:#475569;margin-bottom:6px">' + esc(s.desc) + '</div>' +
-        '<img src="' + s.img + '" style="max-height:220px;margin:0">' +
+        '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:6px;background:#f8fafc;page-break-inside:avoid">' +
+        '<div style="font-size:10px;font-weight:700;margin-bottom:2px">' + esc(s.code) + ' (' + s.pct + '%) — ' + esc(s.label) + '</div>' +
+        '<div style="font-size:9px;color:#475569;margin-bottom:4px">' + esc(s.desc) + '</div>' +
+        '<img src="' + s.img + '" style="max-height:175px;margin:0">' +
         '</div>'
       ).join('') +
       '</div></div>';
@@ -4672,21 +4660,21 @@
     win.document.write(
       '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Dossier Architecture & Evolution Chantier PDF - ' + esc(proj.name) + '</title>' +
       '<style>' +
-      '@page{size:A4 landscape;margin:12mm}' +
-      'body{font-family:Arial,sans-serif;color:#0f172a;margin:16px;line-height:1.4}' +
-      'h1{font-size:17px;margin:0 0 6px;color:#0f172a;border-bottom:3px solid #0f172a;padding-bottom:6px}' +
-      'h2{font-size:13px;margin:12px 0 8px;border-bottom:2px solid #0f172a;padding-bottom:4px;text-transform:uppercase}' +
-      'table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}' +
-      'th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left}' +
+      '@page{size:A4 landscape;margin:10mm}' +
+      'body{font-family:Arial,sans-serif;color:#0f172a;margin:10px;line-height:1.35}' +
+      'h1{font-size:15px;margin:0 0 4px;color:#0f172a;border-bottom:2.5px solid #0f172a;padding-bottom:4px}' +
+      'h2{font-size:11.5px;margin:8px 0 6px;border-bottom:1.5px solid #0f172a;padding-bottom:3px;text-transform:uppercase}' +
+      'table{width:100%;border-collapse:collapse;font-size:10px;margin-top:4px}' +
+      'th,td{border:1px solid #cbd5e1;padding:3.5px 6px;text-align:left}' +
       'th{background:#f1f5f9;font-weight:700}' +
-      'img{width:100%;max-height:470px;object-fit:contain;border:1px solid #94a3b8;border-radius:4px;background:#ffffff;margin-bottom:8px}' +
+      'img{width:100%;object-fit:contain;border:1px solid #94a3b8;border-radius:4px;background:#ffffff;margin-bottom:5px}' +
       '@media print{.no-print{display:none}}' +
       '</style></head><body>' +
-      '<div class="no-print" style="margin-bottom:12px">' +
-      '<button onclick="window.print()" style="padding:9px 18px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Imprimer / Enregistrer le Dossier PDF Complet</button>' +
+      '<div class="no-print" style="margin-bottom:10px">' +
+      '<button onclick="window.print()" style="padding:8px 16px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Imprimer / Enregistrer le Dossier PDF Complet</button>' +
       '</div>' +
       '<h1>DOSSIER ARCHITECTURAL COMPLET &amp; ÉVOLUTION JUSQU\'À LA LIVRAISON — ' + esc(proj.name) + '</h1>' +
-      '<p style="font-size:12px;color:#334155">Projet : <strong>' + esc(proj.name) + '</strong> · Typologie : ' + esc(proj.type || 'Bâtiment') + ' · Niveaux : <strong>' + flCount + '</strong> · Lieu : ' + esc(proj.location || 'N/A') + ' · Budget : <strong>' + fmtGNF(proj.budget || 0) + '</strong></p>' +
+      '<p style="font-size:11px;color:#334155;margin:0 0 8px">Projet : <strong>' + esc(proj.name) + '</strong> · Typologie : ' + esc(proj.type || 'Bâtiment') + ' · Niveaux : <strong>' + flCount + '</strong> · Lieu : ' + esc(proj.location || 'N/A') + ' · Budget : <strong>' + fmtGNF(proj.budget || 0) + '</strong></p>' +
       levelsHtml +
       physical3DViewsHtml +
       evolutionGridHtml +
@@ -4706,7 +4694,7 @@
   function openArchitectureAndPlanModal(tab = 'plan') {
     const proj = getProject();
     if (!proj) return;
-    if (!Array.isArray(proj.tasks) || proj.tasks.length === 0) {
+    if (!Array.isArray(proj.tasks) || proj.tasks.length === 0 || (proj.tasks[0] && String(proj.tasks[0].name).includes('149 m²'))) {
       applyModelPlanToProject(proj, true);
       saveState();
     }
@@ -4758,12 +4746,11 @@
           '<div class="w-full max-h-[540px] overflow-auto rounded-xl border border-slate-300 bg-slate-100 p-2">' +
             '<canvas id="fullBlueprintCanvas" class="block mx-auto rounded shadow-sm bg-white"></canvas>' +
           '</div>' +
-          '' +
           '<div class="border border-slate-200 rounded-xl bg-white p-3 space-y-2">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<div>' +
                 '<h4 class="text-xs font-extrabold text-slate-900 uppercase">Vues Physiques du Bâtiment Fini (Extérieur → Intérieur Pièce par Pièce)</h4>' +
-                '<p class="text-[11px] text-slate-500">Aperçu complet de l\'extérieur puis de chaque pièce et compartiment intérieur du bâtiment terminé.</p>' +
+                '<p class="text-[11px] text-slate-500">Aperçu complet de l\'extérieur, coupe intérieure ouverte puis chaque pièce et compartiment du bâtiment terminé.</p>' +
               '</div>' +
               '<button type="button" id="btnRefresh3DPlanViews" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Actualiser Vues 3D</button>' +
             '</div>' +
@@ -4853,6 +4840,28 @@
       };
 
       draw();
+      const render3DViewsGallery = () => {
+        const gEl = document.getElementById('grid3DPlanViews');
+        if (!gEl || typeof captureAllBuilding3DViews !== 'function') return;
+        const views = captureAllBuilding3DViews(proj);
+        gEl.innerHTML = views.map((v) =>
+          '<div class="border border-slate-200 rounded-lg overflow-hidden bg-slate-50 flex flex-col">' +
+            (v.img
+              ? '<img src="' + v.img + '" alt="' + esc(v.label) + '" class="w-full h-36 object-cover bg-slate-900">'
+              : '<div class="w-full h-36 flex items-center justify-center bg-slate-200 text-[11px] text-slate-600">Aperçu 3D prêt</div>') +
+            '<div class="p-2 flex-1 flex flex-col justify-between gap-1">' +
+              '<div class="text-[11px] font-bold text-slate-900">' + esc(v.label) + '</div>' +
+              (v.room
+                ? '<div class="text-[10px] text-slate-600">' + v.room.dimW.toFixed(1) + 'm × ' + v.room.dimD.toFixed(1) + 'm · <strong>' + v.room.areaM2.toFixed(1) + ' m²</strong> — ' + esc(v.room.desc) + '</div>'
+                : '<div class="text-[10px] text-sky-700 font-semibold">Vue architecturale globale du bâtiment fini</div>') +
+            '</div>' +
+          '</div>'
+        ).join('');
+      };
+      setTimeout(render3DViewsGallery, 60);
+      const btnRef3D = document.getElementById('btnRefresh3DPlanViews');
+      if (btnRef3D) btnRef3D.onclick = render3DViewsGallery;
+
       if (fls) fls.onchange = draw;
       if (zms) zms.onchange = draw;
       if (rng) rng.oninput = () => { if (animTimer) { clearInterval(animTimer); animTimer = null; } draw(); };
@@ -4969,11 +4978,11 @@
   function get3DRoomTourStops(proj) {
     if (!proj) return [];
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
-    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { x: 0, z: 0, w: 16, d: 12, floors: proj.floors || 1 };
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { x: 0, z: 0, w: 15, d: 11, floors: proj.floors || 1 };
     const cx = Number(mainZ.x) || 0;
     const cz = Number(mainZ.z) || 0;
-    const bW = Math.max(8, Number(mainZ.w) || 16);
-    const bD = Math.max(7, Number(mainZ.d) || 12);
+    const bW = Math.max(8, Number(mainZ.w) || 15);
+    const bD = Math.max(7, Number(mainZ.d) || 11);
     const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
     const floorH = 3.2;
 
@@ -5004,14 +5013,19 @@
       layout.rooms.forEach((rm) => {
         const rx = cx - bW / 2 + (rm.x + rm.w / 2) * bW;
         const rz = cz - bD / 2 + (rm.y + rm.h / 2) * bD;
+        // Caméra plongeante dégagée au-dessus de la pièce ouverte (toit et planchers supérieurs retirés)
         stops.push({
           id: 'rm_' + f + '_' + rm.code,
           label: 'R+' + (f - 1) + ' · ' + rm.code + ' — ' + rm.name + ' (' + rm.areaM2.toFixed(1) + ' m²)',
           floor: f,
           isExterior: false,
           room: rm,
-          camPos: { x: rx + Math.max(1.8, rm.dimW * 0.32), y: yFloor + 2.35, z: rz + Math.max(1.8, rm.dimD * 0.32) },
-          target: { x: rx, y: yFloor + 1.05, z: rz }
+          camPos: {
+            x: rx + Math.max(2.4, rm.dimW * 0.52),
+            y: yFloor + 4.35,
+            z: rz + Math.max(2.4, rm.dimD * 0.52)
+          },
+          target: { x: rx, y: yFloor + 0.55, z: rz }
         });
       });
     }
@@ -5030,6 +5044,21 @@
     if (curVal && Number(curVal) < stops.length) sel.value = curVal;
   }
 
+  function applyOpenInteriorCutState(proj, isExterior, targetFloor) {
+    if (typeof state === 'undefined' || !state.view3D) return;
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1 };
+    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
+    const cutRatio = isExterior ? 1.0 : Math.min(0.92, Math.max(0.24, (targetFloor - 0.18) / flCount));
+
+    // Synchroniser les modes reconnus par build3DSite() ('section' / 'cutaway' / 'exterior')
+    state.view3D.mode = isExterior ? 'exterior' : 'section';
+    state.view3D.cutMode = !isExterior;
+    state.view3D.cutHeight = cutRatio;
+    state.view3D.cutLevel = targetFloor;
+    state.view3D.simPct = 100;
+  }
+
   function goTo3DRoomStop(index) {
     const proj = (typeof getProject === 'function') ? getProject() : null;
     const stops = get3DRoomTourStops(proj);
@@ -5041,25 +5070,27 @@
     if (sel) sel.value = String(safeIdx);
 
     const stop = stops[safeIdx];
-    const zones = Array.isArray(proj.zones) ? proj.zones : [];
-    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1 };
-    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
-
-    // Activer automatiquement le mode Coupe Intérieure lorsque l'on visite une pièce intérieure, ou Extérieur sinon
-    if (typeof state !== 'undefined' && state.view3D) {
-      state.view3D.mode = stop.isExterior ? 'exterior' : 'cutaway';
-      // Ajuster la hauteur de coupe pour ouvrir le toit et les niveaux supérieurs au-dessus de l'étage visité
-      const cutRatio = stop.isExterior ? 1.0 : Math.min(0.95, Math.max(0.22, (stop.floor - 0.18) / flCount));
-      state.view3D.cutHeight = cutRatio;
-      const cutSlider = document.getElementById('cutHeightSlider') || document.querySelector('input[type="range"][oninput*="cutHeight"]');
-      if (cutSlider) cutSlider.value = String(Math.round(cutRatio * 100));
-    }
+    applyOpenInteriorCutState(proj, stop.isExterior, stop.floor);
 
     if (typeof build3DSite === 'function') {
       try { build3DSite(); } catch (e) {}
     }
 
-    // Positionner la caméra 3D et sa cible sur l'extérieur ou la pièce choisie
+    // Masquer explicitement toute toiture ou dalle supérieure au-dessus de l'étage visité
+    if (!stop.isExterior && typeof scene !== 'undefined' && scene) {
+      const maxVisibleY = (stop.floor - 1) * 3.2 + 2.65;
+      scene.traverse((obj) => {
+        if (obj.isMesh && obj.position) {
+          const worldPos = new THREE.Vector3();
+          obj.getWorldPosition(worldPos);
+          const nm = String(obj.name || '').toLowerCase();
+          if (nm.includes('roof') || nm.includes('toit') || worldPos.y > maxVisibleY + 1.1) {
+            obj.visible = false;
+          }
+        }
+      });
+    }
+
     if (typeof camera !== 'undefined' && camera && camera.position) {
       camera.position.set(stop.camPos.x, stop.camPos.y, stop.camPos.z);
       if (typeof controls !== 'undefined' && controls && controls.target) {
@@ -5071,9 +5102,7 @@
     }
 
     if (typeof toast === 'function') {
-      toast(stop.isExterior
-        ? 'Vue extérieure complète du bâtiment fini.'
-        : 'Intérieur — ' + stop.label);
+      toast(stop.isExterior ? 'Vue extérieure complète du bâtiment fini.' : 'Intérieur — ' + stop.label);
     }
   }
 
@@ -5092,10 +5121,6 @@
       if (typeof renderer === 'undefined' || !renderer || typeof scene === 'undefined' || !scene || typeof camera === 'undefined' || !camera) {
         return '';
       }
-      const zones = Array.isArray(proj.zones) ? proj.zones : [];
-      const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1 };
-      const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
-
       const prevMode = (typeof state !== 'undefined' && state.view3D) ? state.view3D.mode : 'exterior';
       const prevCut = (typeof state !== 'undefined' && state.view3D) ? state.view3D.cutHeight : 1;
       const prevSim = (typeof state !== 'undefined' && state.view3D) ? state.view3D.simPct : 100;
@@ -5103,16 +5128,28 @@
       const prevTarget = (typeof controls !== 'undefined' && controls && controls.target) ? controls.target.clone() : null;
       const prevAspect = camera.aspect;
 
-      // Forcer le bâtiment fini (100%) et ouvrir le toit/niveau si vue intérieure ou coupe
-      if (typeof state !== 'undefined' && state.view3D) {
-        state.view3D.simPct = 100;
-        state.view3D.mode = stop.isExterior ? 'exterior' : 'cutaway';
-        state.view3D.cutHeight = stop.isExterior
-          ? 1.0
-          : (stop.isCutawayOverview ? 0.62 : Math.min(0.95, Math.max(0.24, (stop.floor - 0.16) / flCount)));
+      if (typeof applyOpenInteriorCutState === 'function') {
+        applyOpenInteriorCutState(proj, stop.isExterior, stop.floor);
       }
       if (typeof build3DSite === 'function') {
         try { build3DSite(); } catch (e) {}
+      }
+
+      // Ouvrir réellement le toit et les dalles supérieures pour voir l'intérieur des pièces
+      const hiddenObjs = [];
+      if (!stop.isExterior) {
+        const maxVisibleY = (stop.floor - 1) * 3.2 + 2.65;
+        scene.traverse((obj) => {
+          if (obj.isMesh && obj.visible) {
+            const worldPos = new THREE.Vector3();
+            obj.getWorldPosition(worldPos);
+            const nm = String(obj.name || '').toLowerCase();
+            if (nm.includes('roof') || nm.includes('toit') || worldPos.y > maxVisibleY + 1.1) {
+              obj.visible = false;
+              hiddenObjs.push(obj);
+            }
+          }
+        });
       }
 
       camera.aspect = width / height;
@@ -5131,7 +5168,7 @@
       renderer.render(scene, camera);
       const dataUrl = renderer.domElement.toDataURL('image/jpeg', 0.88);
 
-      // Restaurer l'état initial de la scène 3D
+      hiddenObjs.forEach((o) => { o.visible = true; });
       renderer.setSize(prevSize.x || 800, prevSize.y || 500, false);
       camera.aspect = prevAspect;
       camera.updateProjectionMatrix();
@@ -5160,22 +5197,21 @@
   function captureAllBuilding3DViews(proj) {
     if (!proj || typeof get3DRoomTourStops !== 'function') return [];
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
-    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { x: 0, z: 0, w: 16, d: 12, floors: proj.floors || 1 };
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { x: 0, z: 0, w: 15, d: 11, floors: proj.floors || 1 };
     const cx = Number(mainZ.x) || 0;
     const cz = Number(mainZ.z) || 0;
-    const bW = Math.max(8, Number(mainZ.w) || 16);
-    const bD = Math.max(7, Number(mainZ.d) || 12);
-    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
+    const bW = Math.max(8, Number(mainZ.w) || 15);
+    const bD = Math.max(7, Number(mainZ.d) || 11);
 
     const baseStops = get3DRoomTourStops(proj);
     const cutawayOverviewStop = {
       id: 'cut_overview',
-      label: '00c. Vue Coupe Intérieure Globale (Distribution des Pièces)',
+      label: '00c. Vue Coupe Intérieure Ouverte (Distribution Complète R+0)',
       floor: 1,
       isExterior: false,
       isCutawayOverview: true,
-      camPos: { x: cx + bW * 0.78, y: flCount * 3.2 + 8.5, z: cz + bD * 0.85 },
-      target: { x: cx, y: 1.2, z: cz }
+      camPos: { x: cx + bW * 0.72, y: 11.5, z: cz + bD * 0.82 },
+      target: { x: cx, y: 0.8, z: cz }
     };
 
     const allStops = [
