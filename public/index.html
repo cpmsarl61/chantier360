@@ -4067,7 +4067,7 @@
 
     yRows.forEach((ry, idx) => {
       const y = mTop + ry * mPxD;
-      ctx.beginPath(); ctx.moveTo(mLeft - 36, y); ctx.lineTo(mLeft + mPxW + 28); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mLeft - 36, y); ctx.lineTo(mLeft + mPxW + 28, y); ctx.stroke();
       ctx.save();
       ctx.setLineDash([]);
       ctx.fillStyle = '#ffffff';
