@@ -168,6 +168,15 @@
             </button> <button type="button" onclick="openArchitectureAndPlanModal('plan')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm">Plan &amp; Tâches</button> <button type="button" onclick="openArchitectureAndPlanModal('plan'); setTimeout(() => { const b = document.getElementById('btnPdfPlanExport'); if (b) b.click(); }, 120);" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 shadow-sm">PDF Plan</button>
             <input id="bimFileInput" type="file" accept=".glb,.gltf" class="hidden" />
           </div>
+
+  <div id="bar3DRoomTour" class="flex flex-wrap items-center gap-2 px-3 py-2 bg-slate-900 text-white rounded-xl mt-2 text-xs">
+    <span class="font-bold text-emerald-400">Visite Bâtiment Fini :</span>
+    <button type="button" onclick="goTo3DRoomStop(0)" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 font-bold">Extérieur Complet</button>
+    <button type="button" onclick="goTo3DRoomStop(2)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-bold">Entrer à l'Intérieur</button>
+    <select id="sel3DRoomTour" onchange="goTo3DRoomStop(this.value)" class="bg-slate-800 border border-slate-600 text-white rounded-lg px-2.5 py-1 font-semibold max-w-[320px]"></select>
+    <button type="button" onclick="next3DRoomStop()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold">Pièce suivante ➔</button>
+  </div>
+
         </div>
 
         <!-- 3D Canvas Container -->
@@ -2522,6 +2531,7 @@
   }
 
   function renderAll() {
+    try { if (typeof populate3DRoomTourSelector === 'function') populate3DRoomTourSelector(); } catch (e) {}
     const company = getCompany();
     const project = getProject();
 
@@ -4893,6 +4903,129 @@
   window.exportProjectPlanPDF = exportProjectPlanPDF;
   // --- FIN MODULE PLAN MODELE, ARCHITECTURE COMPLETE & EXPORT PDF ---
 
+  // --- MODULE VISITE 3D EXTERIEUR -> INTERIEUR PIECE PAR PIECE ---
+  window.__c360RoomTourIndex = 0;
+
+  function get3DRoomTourStops(proj) {
+    if (!proj) return [];
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { x: 0, z: 0, w: 16, d: 12, floors: proj.floors || 1 };
+    const cx = Number(mainZ.x) || 0;
+    const cz = Number(mainZ.z) || 0;
+    const bW = Math.max(8, Number(mainZ.w) || 16);
+    const bD = Math.max(7, Number(mainZ.d) || 12);
+    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
+    const floorH = 3.2;
+
+    const stops = [
+      {
+        id: 'ext_front',
+        label: '00. Vue Extérieure Principale (Bâtiment Fini)',
+        floor: flCount,
+        isExterior: true,
+        camPos: { x: cx + bW * 0.95, y: flCount * floorH + 7.5, z: cz + bD * 1.15 },
+        target: { x: cx, y: (flCount * floorH) * 0.42, z: cz }
+      },
+      {
+        id: 'ext_aerial',
+        label: '00b. Vue Extérieure Panoramique 360°',
+        floor: flCount,
+        isExterior: true,
+        camPos: { x: cx - bW * 1.05, y: flCount * floorH + 9.5, z: cz - bD * 1.05 },
+        target: { x: cx, y: (flCount * floorH) * 0.35, z: cz }
+      }
+    ];
+
+    for (let f = 1; f <= flCount; f++) {
+      const layout = (typeof getDetailedFloorLayout === 'function')
+        ? getDetailedFloorLayout(proj, mainZ, f)
+        : { bW, bD, rooms: [] };
+      const yFloor = (f - 1) * floorH;
+      layout.rooms.forEach((rm) => {
+        const rx = cx - bW / 2 + (rm.x + rm.w / 2) * bW;
+        const rz = cz - bD / 2 + (rm.y + rm.h / 2) * bD;
+        stops.push({
+          id: 'rm_' + f + '_' + rm.code,
+          label: 'R+' + (f - 1) + ' · ' + rm.code + ' — ' + rm.name + ' (' + rm.areaM2.toFixed(1) + ' m²)',
+          floor: f,
+          isExterior: false,
+          room: rm,
+          camPos: { x: rx + Math.max(1.8, rm.dimW * 0.32), y: yFloor + 2.35, z: rz + Math.max(1.8, rm.dimD * 0.32) },
+          target: { x: rx, y: yFloor + 1.05, z: rz }
+        });
+      });
+    }
+    return stops;
+  }
+
+  function populate3DRoomTourSelector() {
+    const sel = document.getElementById('sel3DRoomTour');
+    if (!sel) return;
+    const proj = (typeof getProject === 'function') ? getProject() : null;
+    const stops = get3DRoomTourStops(proj);
+    const curVal = sel.value;
+    sel.innerHTML = stops.map((s, idx) =>
+      '<option value="' + idx + '">' + esc(s.label) + '</option>'
+    ).join('');
+    if (curVal && Number(curVal) < stops.length) sel.value = curVal;
+  }
+
+  function goTo3DRoomStop(index) {
+    const proj = (typeof getProject === 'function') ? getProject() : null;
+    const stops = get3DRoomTourStops(proj);
+    if (!stops.length) return;
+    const safeIdx = ((Number(index) || 0) + stops.length) % stops.length;
+    window.__c360RoomTourIndex = safeIdx;
+
+    const sel = document.getElementById('sel3DRoomTour');
+    if (sel) sel.value = String(safeIdx);
+
+    const stop = stops[safeIdx];
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1 };
+    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
+
+    // Activer automatiquement le mode Coupe Intérieure lorsque l'on visite une pièce intérieure, ou Extérieur sinon
+    if (typeof state !== 'undefined' && state.view3D) {
+      state.view3D.mode = stop.isExterior ? 'exterior' : 'cutaway';
+      // Ajuster la hauteur de coupe pour ouvrir le toit et les niveaux supérieurs au-dessus de l'étage visité
+      const cutRatio = stop.isExterior ? 1.0 : Math.min(0.95, Math.max(0.22, (stop.floor - 0.18) / flCount));
+      state.view3D.cutHeight = cutRatio;
+      const cutSlider = document.getElementById('cutHeightSlider') || document.querySelector('input[type="range"][oninput*="cutHeight"]');
+      if (cutSlider) cutSlider.value = String(Math.round(cutRatio * 100));
+    }
+
+    if (typeof build3DSite === 'function') {
+      try { build3DSite(); } catch (e) {}
+    }
+
+    // Positionner la caméra 3D et sa cible sur l'extérieur ou la pièce choisie
+    if (typeof camera !== 'undefined' && camera && camera.position) {
+      camera.position.set(stop.camPos.x, stop.camPos.y, stop.camPos.z);
+      if (typeof controls !== 'undefined' && controls && controls.target) {
+        controls.target.set(stop.target.x, stop.target.y, stop.target.z);
+        if (typeof controls.update === 'function') controls.update();
+      } else {
+        camera.lookAt(stop.target.x, stop.target.y, stop.target.z);
+      }
+    }
+
+    if (typeof toast === 'function') {
+      toast(stop.isExterior
+        ? 'Vue extérieure complète du bâtiment fini.'
+        : 'Intérieur — ' + stop.label);
+    }
+  }
+
+  function next3DRoomStop() {
+    goTo3DRoomStop((window.__c360RoomTourIndex || 0) + 1);
+  }
+
+  window.get3DRoomTourStops = get3DRoomTourStops;
+  window.populate3DRoomTourSelector = populate3DRoomTourSelector;
+  window.goTo3DRoomStop = goTo3DRoomStop;
+  window.next3DRoomStop = next3DRoomStop;
+// --- FIN MODULE VISITE 3D EXTERIEUR -> INTERIEUR PIECE PAR PIECE ---
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
       code: 'C360-00' + (getCompany().projects.length + 1),
