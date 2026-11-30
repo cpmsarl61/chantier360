@@ -1438,134 +1438,83 @@
       });
     }
 
-    // Stage 4: Moteur 3D Multi-Toitures (1, 2, 3, 4 pentes, multi-pentes, Mansart, métallique, terrasse)
-    if (st.toiture >= 15 && (appState.viewMode === ext || appState.viewMode === xray)) {
+    // Stage 4: Toiture selon matsCfg.roofType (2_pentes, 4_pentes, metallique, terrasse)
+    if (st.toiture >= 15 && (appState.viewMode === 'ext' || appState.viewMode === 'xray')) {
       const roofY = 0.58 + totalWallH;
-      const rType = String(matsCfg.roofType || 2_pentes).toLowerCase();
-      const isXrayR = appState.viewMode === xray;
-      const isMetal = rType === metallique;
-      const useCorr = isMetal || rType === 2_pentes || rType === 1_pente || rType === 3_pentes;
-      const roofMat = bimMat({
-        map: useCorr ? TEX.corrugated : null,
-        color: roofColorNum,
-        roughness: isMetal ? 0.35 : 0.65,
-        metalness: isMetal ? 0.6 : 0.15,
-        transparent: isXrayR,
-        opacity: isXrayR ? 0.28 : 1,
-        side: THREE.DoubleSide
-      }, zn);
+      const rType = String(matsCfg.roofType || '2_pentes').toLowerCase();
+      const isXrayR = appState.viewMode === 'xray';
+      const isMetal = rType === 'metallique';
+      const roofMat = bimMat({ map: (isMetal || rType === '2_pentes') ? TEX.corrugated : null, color: roofColorNum, roughness: isMetal ? 0.35 : 0.65, metalness: isMetal ? 0.6 : 0.15, transparent: isXrayR, opacity: isXrayR ? 0.28 : 1, side: THREE.DoubleSide }, zn);
       const trussMat = bimMat({ color: isMetal ? 0x334155 : 0x78350f, metalness: isMetal ? 0.55 : 0.1 });
       const ov = 0.45;
-
-      const buildGableRoof = (bw, bd, ridgeH, rotY = 0, ox = 0, oz = 0) => {
-        const subG = new THREE.Group();
-        subG.position.set(ox, roofY, oz);
-        subG.rotation.y = rotY;
-        const halfSpan = bd / 2 + ov;
-        const slopeLen = Math.hypot(halfSpan, ridgeH);
-        const slopeAng = Math.atan2(ridgeH, halfSpan);
-        const gShape = new THREE.Shape();
-        gShape.moveTo(-bd / 2, 0); gShape.lineTo(bd / 2, 0); gShape.lineTo(0, ridgeH); gShape.closePath();
-        const gGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.22, bevelEnabled: false });
-        gGeo.rotateY(Math.PI / 2);
-        const gL = new THREE.Mesh(gGeo, wallMat); gL.position.set(-bw / 2, 0, 0);
-        const gR = new THREE.Mesh(gGeo, wallMat); gR.position.set(bw / 2 - 0.22, 0, 0);
-        const pN = new THREE.Mesh(new THREE.BoxGeometry(bw + ov * 2, 0.16, slopeLen), roofMat);
-        pN.position.set(0, ridgeH / 2 + 0.08, -halfSpan / 2); pN.rotation.x = -slopeAng; pN.castShadow = true;
-        const pS = new THREE.Mesh(new THREE.BoxGeometry(bw + ov * 2, 0.16, slopeLen), roofMat);
-        pS.position.set(0, ridgeH / 2 + 0.08, halfSpan / 2); pS.rotation.x = slopeAng; pS.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(bw + ov * 2 + 0.1, 0.22, 0.34), trussMat);
-        cap.position.set(0, ridgeH + 0.14, 0);
-        subG.add(gL, gR, pN, pS, cap);
-        group.add(subG);
-      };
-
-      if (rType === terrasse) {
+      if (rType === 'terrasse') {
         const deck = new THREE.Mesh(new THREE.BoxGeometry(w + 0.36, 0.26, d + 0.36), roofMat);
         deck.position.set(0, roofY + 0.13, 0); deck.castShadow = true; deck.receiveShadow = true; group.add(deck);
         [[0, -d/2 - 0.09, w + 0.36, 0.18], [0, d/2 + 0.09, w + 0.36, 0.18], [-w/2 - 0.09, 0, 0.18, d + 0.36], [w/2 + 0.09, 0, 0.18, d + 0.36]].forEach(([px, pz, pw, pd]) => {
           const para = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.65, pd), roofMat);
           para.position.set(px, roofY + 0.585, pz); para.castShadow = true; group.add(para);
         });
-      } else if (rType === 1_pente) {
-        const rise = Math.max(1.5, d * 0.22);
-        const spanZ = d + ov * 2;
-        const slopeLen = Math.hypot(spanZ, rise);
-        const ang = Math.atan2(rise, spanZ);
-        // Mur rehaussé côté haut (arrière) + joues triangulaires
-        const highWall = new THREE.Mesh(new THREE.BoxGeometry(w, rise, 0.24), wallMat);
-        highWall.position.set(0, roofY + rise / 2, -d / 2 + 0.12);
-        const sideShape = new THREE.Shape();
-        sideShape.moveTo(-d / 2, 0); sideShape.lineTo(d / 2, 0); sideShape.lineTo(-d / 2, rise); sideShape.closePath();
-        const sideGeo = new THREE.ExtrudeGeometry(sideShape, { depth: 0.22, bevelEnabled: false });
-        sideGeo.rotateY(Math.PI / 2);
-        const sL = new THREE.Mesh(sideGeo, wallMat); sL.position.set(-w / 2, roofY, 0);
-        const sR = new THREE.Mesh(sideGeo, wallMat); sR.position.set(w / 2 - 0.22, roofY, 0);
-        const mono = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.18, slopeLen), roofMat);
-        mono.position.set(0, roofY + rise / 2 + 0.09, 0); mono.rotation.x = ang; mono.castShadow = true;
-        group.add(highWall, sL, sR, mono);
-      } else if (rType === 3_pentes) {
-        // 2 longs pans + 1 croupe inclinée à droite + 1 pignon droit à gauche
-        const ridgeH = 2.1;
-        const hipRun = Math.min(w * 0.32, d * 0.55);
-        const flatTopW = Math.max(1.5, w - hipRun);
-        const halfSpan = d / 2 + ov;
-        const slopeLen = Math.hypot(halfSpan, ridgeH);
-        const slopeAng = Math.atan2(ridgeH, halfSpan);
-        const gShape = new THREE.Shape();
-        gShape.moveTo(-d / 2, 0); gShape.lineTo(d / 2, 0); gShape.lineTo(0, ridgeH); gShape.closePath();
-        const gGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.22, bevelEnabled: false }); gGeo.rotateY(Math.PI / 2);
-        const gL = new THREE.Mesh(gGeo, wallMat); gL.position.set(-w / 2, roofY, 0);
-        const pN = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, slopeLen), roofMat);
-        pN.position.set(0, roofY + ridgeH / 2 + 0.08, -halfSpan / 2); pN.rotation.x = -slopeAng; pN.castShadow = true;
-        const pS = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, slopeLen), roofMat);
-        pS.position.set(0, roofY + ridgeH / 2 + 0.08, halfSpan / 2); pS.rotation.x = slopeAng; pS.castShadow = true;
-        // 3e pente (croupe triangulaire côté droit)
-        const croupeLen = Math.hypot(hipRun + ov, ridgeH);
-        const croupeAng = Math.atan2(ridgeH, hipRun + ov);
-        const croupe = new THREE.Mesh(new THREE.BoxGeometry(croupeLen, 0.16, d + ov * 2), roofMat);
-        croupe.position.set(w / 2 - hipRun / 2 + ov / 2, roofY + ridgeH / 2 + 0.08, 0);
-        croupe.rotation.z = -croupeAng; croupe.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(flatTopW + ov, 0.22, 0.34), trussMat);
-        cap.position.set(-hipRun / 2, roofY + ridgeH + 0.14, 0);
-        group.add(gL, pN, pS, croupe, cap);
-      } else if (rType === 4_pentes) {
-        const ridgeH = Math.max(1.9, Math.min(w, d) * 0.25);
-        const rad = Math.hypot(w / 2 + ov, d / 2 + ov);
+      } else if (rType === '1_pente') {
+        const rise = Math.max(1.5, d * 0.22), sz = d + ov * 2, sl = Math.hypot(sz, rise), ang = Math.atan2(rise, sz);
+        const hw = new THREE.Mesh(new THREE.BoxGeometry(w, rise, 0.24), wallMat); hw.position.set(0, roofY + rise / 2, -d / 2 + 0.12);
+        const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(-d / 2, rise); sh.closePath();
+        const eg = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: false }); eg.rotateY(Math.PI / 2);
+        const sL = new THREE.Mesh(eg, wallMat); sL.position.set(-w / 2, roofY, 0);
+        const sR = new THREE.Mesh(eg, wallMat); sR.position.set(w / 2 - 0.22, roofY, 0);
+        const mono = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.18, sl), roofMat); mono.position.set(0, roofY + rise / 2 + 0.09, 0); mono.rotation.x = ang; mono.castShadow = true;
+        group.add(hw, sL, sR, mono);
+      } else if (rType === '3_pentes') {
+        const ridgeH = 2.1, hipRun = Math.min(w * 0.32, d * 0.55), hs = d / 2 + ov, sl = Math.hypot(hs, ridgeH), ang = Math.atan2(ridgeH, hs);
+        const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(0, ridgeH); sh.closePath();
+        const eg = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: false }); eg.rotateY(Math.PI / 2);
+        const gL = new THREE.Mesh(eg, wallMat); gL.position.set(-w / 2, roofY, 0);
+        const pN = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, sl), roofMat); pN.position.set(0, roofY + ridgeH / 2 + 0.08, -hs / 2); pN.rotation.x = -ang; pN.castShadow = true;
+        const pS = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, sl), roofMat); pS.position.set(0, roofY + ridgeH / 2 + 0.08, hs / 2); pS.rotation.x = ang; pS.castShadow = true;
+        const cLen = Math.hypot(hipRun + ov, ridgeH), cAng = Math.atan2(ridgeH, hipRun + ov);
+        const cr = new THREE.Mesh(new THREE.BoxGeometry(cLen, 0.16, d + ov * 2), roofMat); cr.position.set(w / 2 - hipRun / 2 + ov / 2, roofY + ridgeH / 2 + 0.08, 0); cr.rotation.z = -cAng; cr.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1.5, w - hipRun) + ov, 0.22, 0.34), trussMat); cap.position.set(-hipRun / 2, roofY + ridgeH + 0.14, 0);
+        group.add(gL, pN, pS, cr, cap);
+      } else if (rType === '4_pentes') {
+        const ridgeH = Math.max(1.9, Math.min(w, d) * 0.25), rad = Math.hypot(w / 2 + ov, d / 2 + ov);
         const coneGeo = new THREE.ConeGeometry(rad, ridgeH, 4); coneGeo.rotateY(Math.PI / 4);
-        const hip = new THREE.Mesh(coneGeo, roofMat);
-        hip.scale.set((w + ov * 2) / (Math.SQRT2 * rad), 1, (d + ov * 2) / (Math.SQRT2 * rad));
-        hip.position.set(0, roofY + ridgeH / 2, 0); hip.castShadow = true; hip.receiveShadow = true;
-        group.add(hip);
-      } else if (rType === multi_pentes) {
-        // Toiture croisée complexe : grand corps principal 2 pentes + aile transversale 2 pentes (noues)
-        buildGableRoof(w, d, 2.2, 0, 0, 0);
-        buildGableRoof(d * 0.92, w * 0.52, 1.95, Math.PI / 2, 0, 0);
-      } else if (rType === mansart) {
-        // Toiture à la Mansart : brisis inférieur raide + terrasson supérieur
-        const lowH = 1.45, highH = 0.85, inset = Math.min(w, d) * 0.22;
-        const brisisGeo = new THREE.CylinderGeometry(1, 1, lowH, 4); brisisGeo.rotateY(Math.PI / 4);
-        const brisis = new THREE.Mesh(brisisGeo, roofMat);
-        brisis.scale.set((w + ov * 2) / Math.SQRT2, 1, (d + ov * 2) / Math.SQRT2);
-        brisis.position.set(0, roofY + lowH / 2, 0); brisis.castShadow = true;
-        const topGeo = new THREE.ConeGeometry(1, highH, 4); topGeo.rotateY(Math.PI / 4);
-        const terrasson = new THREE.Mesh(topGeo, roofMat);
-        terrasson.scale.set((w - inset * 2) / Math.SQRT2, 1, (d - inset * 2) / Math.SQRT2);
-        terrasson.position.set(0, roofY + lowH + highH / 2, 0); terrasson.castShadow = true;
-        group.add(brisis, terrasson);
+        const hip = new THREE.Mesh(coneGeo, roofMat); hip.scale.set((w + ov * 2) / (Math.SQRT2 * rad), 1, (d + ov * 2) / (Math.SQRT2 * rad));
+        hip.position.set(0, roofY + ridgeH / 2, 0); hip.castShadow = true; hip.receiveShadow = true; group.add(hip);
+      } else if (rType === 'multi_pentes') {
+        const gShape = new THREE.Shape(); gShape.moveTo(-d / 2, 0); gShape.lineTo(d / 2, 0); gShape.lineTo(0, 2.1); gShape.closePath();
+        const gGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.22, bevelEnabled: false }); gGeo.rotateY(Math.PI / 2);
+        const gL = new THREE.Mesh(gGeo, wallMat); gL.position.set(-w / 2, roofY, 0); const gR = new THREE.Mesh(gGeo, wallMat); gR.position.set(w / 2 - 0.22, roofY, 0);
+        const hs = d / 2 + ov, sl = Math.hypot(hs, 2.1), ang = Math.atan2(2.1, hs);
+        const pN = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, sl), roofMat); pN.position.set(0, roofY + 1.13, -hs / 2); pN.rotation.x = -ang; pN.castShadow = true;
+        const pS = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, sl), roofMat); pS.position.set(0, roofY + 1.13, hs / 2); pS.rotation.x = ang; pS.castShadow = true;
+        const crossRoof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.45, 0.24, d + ov * 2), roofMat); crossRoof.position.set(0, roofY + 1.15, 0); crossRoof.castShadow = true;
+        group.add(gL, gR, pN, pS, crossRoof);
+      } else if (rType === 'mansart') {
+        const lowH = 1.45, highH = 0.85, ins = Math.min(w, d) * 0.22;
+        const bg = new THREE.CylinderGeometry(1, 1, lowH, 4); bg.rotateY(Math.PI / 4);
+        const br = new THREE.Mesh(bg, roofMat); br.scale.set((w + ov * 2) / Math.SQRT2, 1, (d + ov * 2) / Math.SQRT2); br.position.set(0, roofY + lowH / 2, 0); br.castShadow = true;
+        const tg = new THREE.ConeGeometry(1, highH, 4); tg.rotateY(Math.PI / 4);
+        const tr = new THREE.Mesh(tg, roofMat); tr.scale.set((w - ins * 2) / Math.SQRT2, 1, (d - ins * 2) / Math.SQRT2); tr.position.set(0, roofY + lowH + highH / 2, 0); tr.castShadow = true;
+        group.add(br, tr);
       } else {
-        // 2_pentes ou metallique
-        const ridgeH = isMetal ? 1.65 : 2.1;
+        const ridgeH = isMetal ? 1.6 : 2.1, halfSpan = d / 2 + ov, slopeLen = Math.hypot(halfSpan, ridgeH), slopeAng = Math.atan2(ridgeH, halfSpan);
         for (let tx = -w / 2 + 1.0; tx <= w / 2 - 1.0; tx += 3.0) {
           const tie = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, d + 0.2), trussMat); tie.position.set(tx, roofY + 0.09, 0);
           const king = new THREE.Mesh(new THREE.BoxGeometry(0.14, ridgeH, 0.14), trussMat); king.position.set(tx, roofY + ridgeH / 2, 0);
-          group.add(tie, king);
+          const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat); r1.position.set(tx, roofY + ridgeH / 2, -halfSpan / 2); r1.rotation.x = -slopeAng;
+          const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, slopeLen), trussMat); r2.position.set(tx, roofY + ridgeH / 2, halfSpan / 2); r2.rotation.x = slopeAng;
+          group.add(tie, king, r1, r2);
         }
-        buildGableRoof(w, d, ridgeH, 0, 0, 0);
+        const gShape = new THREE.Shape(); gShape.moveTo(-d / 2, 0); gShape.lineTo(d / 2, 0); gShape.lineTo(0, ridgeH); gShape.closePath();
+        const gGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.22, bevelEnabled: false }); gGeo.rotateY(Math.PI / 2);
+        const gL = new THREE.Mesh(gGeo, wallMat); gL.position.set(-w / 2, roofY, 0); const gR = new THREE.Mesh(gGeo, wallMat); gR.position.set(w / 2 - 0.22, roofY, 0);
+        const pN = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, slopeLen), roofMat); pN.position.set(0, roofY + ridgeH / 2 + 0.08, -halfSpan / 2); pN.rotation.x = -slopeAng; pN.castShadow = true;
+        const pS = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2, 0.16, slopeLen), roofMat); pS.position.set(0, roofY + ridgeH / 2 + 0.08, halfSpan / 2); pS.rotation.x = slopeAng; pS.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w + ov * 2 + 0.1, 0.22, 0.34), trussMat); cap.position.set(0, roofY + ridgeH + 0.14, 0);
+        group.add(gL, gR, pN, pS, cap);
       }
     }
 
-    // Stage 5: Couloir central, cloisons intérieures, portes alignées sur le couloir et mobilier
+   // Stage 5: Couloir central, cloisons intérieures, portes alignées sur le couloir et mobilier
     if (st.second_oeuvre >= 15) {
       const partH = Math.min(2.45, (st.second_oeuvre / 100) * 2.45);
       const doorH = Math.min(2.05, partH);
