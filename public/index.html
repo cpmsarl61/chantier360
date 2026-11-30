@@ -3788,6 +3788,27 @@
       const fls = document.getElementById('selFloorPlan');
       const draw = () => renderArchitecturalBlueprintCanvas(cnv, proj, { floor: fls ? Number(fls.value) : 1 });
       draw();
+      const render3DViewsGallery = () => {
+        const gEl = document.getElementById('grid3DPlanViews');
+        if (!gEl || typeof captureAllBuilding3DViews !== 'function') return;
+        const views = captureAllBuilding3DViews(proj);
+        gEl.innerHTML = views.map((v, idx) =>
+          '<div class="border border-slate-200 rounded-lg overflow-hidden bg-slate-50 flex flex-col">' +
+            (v.img
+              ? '<img src="' + v.img + '" alt="' + esc(v.label) + '" class="w-full h-36 object-cover bg-slate-900">'
+              : '<div class="w-full h-36 flex items-center justify-center bg-slate-200 text-[11px] text-slate-600">Aperçu 3D prêt</div>') +
+            '<div class="p-2 flex-1 flex flex-col justify-between gap-1">' +
+              '<div class="text-[11px] font-bold text-slate-900">' + esc(v.label) + '</div>' +
+              (v.room
+                ? '<div class="text-[10px] text-slate-600">' + v.room.dimW.toFixed(1) + 'm × ' + v.room.dimD.toFixed(1) + 'm · <strong>' + v.room.areaM2.toFixed(1) + ' m²</strong> — ' + esc(v.room.desc) + '</div>'
+                : '<div class="text-[10px] text-sky-700 font-semibold">Vue architecturale globale du bâtiment fini</div>') +
+            '</div>' +
+          '</div>'
+        ).join('');
+      };
+      setTimeout(render3DViewsGallery, 60);
+      const btnRef3D = document.getElementById('btnRefresh3DPlanViews');
+      if (btnRef3D) btnRef3D.onclick = render3DViewsGallery;
       if (fls) fls.onchange = draw;
 
       const bPlan = document.getElementById('btnTabPlan');
@@ -4608,6 +4629,33 @@
       '</tbody></table></div>'
     ).join('');
 
+    const captured3DViews = (typeof captureAllBuilding3DViews === 'function') ? captureAllBuilding3DViews(proj) : [];
+    const exterior3DViews = captured3DViews.filter(v => v.isExterior || v.isCutawayOverview);
+    const interiorRoom3DViews = captured3DViews.filter(v => !v.isExterior && !v.isCutawayOverview);
+
+    const physical3DViewsHtml = captured3DViews.length
+      ? '<div style="page-break-after:always;margin-bottom:18px">' +
+        '<h2>Vues Physiques du Bâtiment Fini — Extérieur &amp; Coupe Intérieure</h2>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">' +
+        exterior3DViews.map((v) =>
+          '<div style="border:1px solid #94a3b8;border-radius:6px;padding:6px;background:#f8fafc">' +
+          '<div style="font-size:11px;font-weight:700;margin-bottom:4px">' + esc(v.label) + '</div>' +
+          (v.img ? '<img src="' + v.img + '" style="max-height:190px;margin:0">' : '') +
+          '</div>'
+        ).join('') +
+        '</div>' +
+        '<h2>Visite Intérieure Pièce par Pièce &amp; Compartiment par Compartiment (' + interiorRoom3DViews.length + ' compartiments)</h2>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">' +
+        interiorRoom3DViews.map((v) =>
+          '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:6px;background:#ffffff;page-break-inside:avoid">' +
+          '<div style="font-size:11px;font-weight:700;color:#0f172a;margin-bottom:2px">' + esc(v.label) + '</div>' +
+          (v.room ? '<div style="font-size:10px;color:#475569;margin-bottom:4px">Dimensions : ' + v.room.dimW.toFixed(2) + 'm × ' + v.room.dimD.toFixed(2) + 'm · ' + esc(v.room.desc) + '</div>' : '') +
+          (v.img ? '<img src="' + v.img + '" style="max-height:165px;margin:0">' : '') +
+          '</div>'
+        ).join('') +
+        '</div></div>'
+      : '';
+
     const evolutionGridHtml =
       '<div style="page-break-after:always;margin-bottom:18px">' +
       '<h2>Évolution Visuelle du Chantier (De l\'Implantation à la Livraison Clé en Main)</h2>' +
@@ -4640,6 +4688,7 @@
       '<h1>DOSSIER ARCHITECTURAL COMPLET &amp; ÉVOLUTION JUSQU\'À LA LIVRAISON — ' + esc(proj.name) + '</h1>' +
       '<p style="font-size:12px;color:#334155">Projet : <strong>' + esc(proj.name) + '</strong> · Typologie : ' + esc(proj.type || 'Bâtiment') + ' · Niveaux : <strong>' + flCount + '</strong> · Lieu : ' + esc(proj.location || 'N/A') + ' · Budget : <strong>' + fmtGNF(proj.budget || 0) + '</strong></p>' +
       levelsHtml +
+      physical3DViewsHtml +
       evolutionGridHtml +
       '<div style="page-break-inside:avoid">' +
       '<h2>Plan de Construction Complet &amp; Tâches (' + tasks.length + ')</h2>' +
@@ -4709,7 +4758,17 @@
           '<div class="w-full max-h-[540px] overflow-auto rounded-xl border border-slate-300 bg-slate-100 p-2">' +
             '<canvas id="fullBlueprintCanvas" class="block mx-auto rounded shadow-sm bg-white"></canvas>' +
           '</div>' +
-          '<div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">' +
+          '<div class="border border-slate-200 rounded-xl bg-white p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs font-extrabold text-slate-900 uppercase">Vues Physiques du Bâtiment Fini (Extérieur → Intérieur Pièce par Pièce)</h4>
+                <p class="text-[11px] text-slate-500">Aperçu complet de l'extérieur puis de chaque pièce et compartiment intérieur du bâtiment terminé.</p>
+              </div>
+              <button type="button" id="btnRefresh3DPlanViews" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Actualiser Vues 3D</button>
+            </div>
+            <div id="grid3DPlanViews" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">' +
             '<table class="w-full text-left border-collapse text-xs">' +
               '<thead><tr class="bg-slate-50 border-b"><th class="p-2">Code</th><th class="p-2">Zone</th><th class="p-2">Pièce / Compartiment</th><th class="p-2">Dimensions</th><th class="p-2">Surface</th><th class="p-2">Description &amp; Équipements</th></tr></thead>' +
               '<tbody id="roomsLegendBody">' +
@@ -5026,6 +5085,112 @@
   window.goTo3DRoomStop = goTo3DRoomStop;
   window.next3DRoomStop = next3DRoomStop;
 // --- FIN MODULE VISITE 3D EXTERIEUR -> INTERIEUR PIECE PAR PIECE ---
+  // --- MODULE CAPTURE VUES 3D EXTERIEUR & PIECE PAR PIECE POUR PLAN & PDF ---
+  function captureSingle3DStopSnapshot(proj, stop, width = 640, height = 360) {
+    try {
+      if (typeof renderer === 'undefined' || !renderer || typeof scene === 'undefined' || !scene || typeof camera === 'undefined' || !camera) {
+        return '';
+      }
+      const zones = Array.isArray(proj.zones) ? proj.zones : [];
+      const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1 };
+      const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
+
+      const prevMode = (typeof state !== 'undefined' && state.view3D) ? state.view3D.mode : 'exterior';
+      const prevCut = (typeof state !== 'undefined' && state.view3D) ? state.view3D.cutHeight : 1;
+      const prevSim = (typeof state !== 'undefined' && state.view3D) ? state.view3D.simPct : 100;
+      const prevPos = camera.position.clone();
+      const prevTarget = (typeof controls !== 'undefined' && controls && controls.target) ? controls.target.clone() : null;
+      const prevAspect = camera.aspect;
+
+      // Forcer le bâtiment fini (100%) et ouvrir le toit/niveau si vue intérieure ou coupe
+      if (typeof state !== 'undefined' && state.view3D) {
+        state.view3D.simPct = 100;
+        state.view3D.mode = stop.isExterior ? 'exterior' : 'cutaway';
+        state.view3D.cutHeight = stop.isExterior
+          ? 1.0
+          : (stop.isCutawayOverview ? 0.62 : Math.min(0.95, Math.max(0.24, (stop.floor - 0.16) / flCount)));
+      }
+      if (typeof build3DSite === 'function') {
+        try { build3DSite(); } catch (e) {}
+      }
+
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      camera.position.set(stop.camPos.x, stop.camPos.y, stop.camPos.z);
+      if (typeof controls !== 'undefined' && controls && controls.target) {
+        controls.target.set(stop.target.x, stop.target.y, stop.target.z);
+        if (typeof controls.update === 'function') controls.update();
+      } else {
+        camera.lookAt(stop.target.x, stop.target.y, stop.target.z);
+      }
+
+      const prevSize = new THREE.Vector2();
+      renderer.getSize(prevSize);
+      renderer.setSize(width, height, false);
+      renderer.render(scene, camera);
+      const dataUrl = renderer.domElement.toDataURL('image/jpeg', 0.88);
+
+      // Restaurer l'état initial de la scène 3D
+      renderer.setSize(prevSize.x || 800, prevSize.y || 500, false);
+      camera.aspect = prevAspect;
+      camera.updateProjectionMatrix();
+      camera.position.copy(prevPos);
+      if (prevTarget && typeof controls !== 'undefined' && controls && controls.target) {
+        controls.target.copy(prevTarget);
+        if (typeof controls.update === 'function') controls.update();
+      }
+      if (typeof state !== 'undefined' && state.view3D) {
+        state.view3D.mode = prevMode;
+        state.view3D.cutHeight = prevCut;
+        state.view3D.simPct = prevSim;
+      }
+      if (typeof build3DSite === 'function') {
+        try { build3DSite(); } catch (e) {}
+      }
+      renderer.render(scene, camera);
+
+      return dataUrl;
+    } catch (err) {
+      console.warn('[captureSingle3DStopSnapshot]', err);
+      return '';
+    }
+  }
+
+  function captureAllBuilding3DViews(proj) {
+    if (!proj || typeof get3DRoomTourStops !== 'function') return [];
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { x: 0, z: 0, w: 16, d: 12, floors: proj.floors || 1 };
+    const cx = Number(mainZ.x) || 0;
+    const cz = Number(mainZ.z) || 0;
+    const bW = Math.max(8, Number(mainZ.w) || 16);
+    const bD = Math.max(7, Number(mainZ.d) || 12);
+    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
+
+    const baseStops = get3DRoomTourStops(proj);
+    const cutawayOverviewStop = {
+      id: 'cut_overview',
+      label: '00c. Vue Coupe Intérieure Globale (Distribution des Pièces)',
+      floor: 1,
+      isExterior: false,
+      isCutawayOverview: true,
+      camPos: { x: cx + bW * 0.78, y: flCount * 3.2 + 8.5, z: cz + bD * 0.85 },
+      target: { x: cx, y: 1.2, z: cz }
+    };
+
+    const allStops = [
+      ...baseStops.slice(0, 2),
+      cutawayOverviewStop,
+      ...baseStops.slice(2)
+    ];
+
+    return allStops.map((st) => ({
+      ...st,
+      img: captureSingle3DStopSnapshot(proj, st, 640, 360)
+    }));
+  }
+
+  window.captureAllBuilding3DViews = captureAllBuilding3DViews;
+// --- FIN MODULE CAPTURE VUES 3D EXTERIEUR & PIECE PAR PIECE POUR PLAN & PDF ---
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
       code: 'C360-00' + (getCompany().projects.length + 1),
