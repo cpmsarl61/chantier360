@@ -1591,9 +1591,17 @@
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, colH, 0.55), colMat); col.position.set(fx, 0.7 + colH/2, fz); col.castShadow = true; group.add(col);
       }));
     }
-    if (st.toiture >= 20 || st.second_oeuvre >= 20) {
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, 0.32, d * 0.72), bimMat({ map: TEX.concrete }, zn));
-      deck.position.y = 4.1; deck.castShadow = true; group.add(deck);
+    if (st.toiture >= 15) {
+      const activeRoofStyle = zone.roofStyle || (typeof getProject === 'function' ? getProject().roofStyle : null) || 'chinois';
+      buildRoofByStyle(
+        group,
+        w,
+        d,
+        0.6 + totalWallH,
+        activeRoofStyle,
+        bimMat({ color: roofColorNum, roughness: 0.55 }, zn),
+        bimMat({ color: trimColorNum, roughness: 0.45 }, zn)
+      );
     }
   }
 
@@ -1748,16 +1756,18 @@
         curb.position.set(0, 0.56, cz); group.add(curb);
       });
     }
-    if (st.toiture >= 15 || st.second_oeuvre >= 15) {
-      const roadLen = Math.max(4, (Math.max(st.toiture, st.second_oeuvre) / 100) * w);
-      const asphalt = new THREE.Mesh(new THREE.BoxGeometry(roadLen, 0.16, d * 0.62), bimMat({ color: roadHex, roughness: 0.85 }, zn));
-      asphalt.position.set(-(w - roadLen)/2, 0.58, 0); asphalt.receiveShadow = true; group.add(asphalt);
-      if (st.second_oeuvre >= 25) {
-        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        for (let lx = -roadLen/2 + 1.5; lx < roadLen/2 - 1; lx += 3.2) {
-          const dash = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.02, 0.14), lineMat);
-          dash.position.set(-(w - roadLen)/2 + lx, 0.67, 0); group.add(dash);
-        }
+    if (st.toiture >= 15) {
+      const activeRoofStyle = zone.roofStyle || (typeof getProject === 'function' ? getProject().roofStyle : null) || 'chinois';
+      buildRoofByStyle(
+        group,
+        w,
+        d,
+        0.6 + totalWallH,
+        activeRoofStyle,
+        bimMat({ color: roofColorNum, roughness: 0.55 }, zn),
+        bimMat({ color: trimColorNum, roughness: 0.45 }, zn)
+      );
+    }
         for (let px = -w/2 + 3; px < w/2; px += 7) {
           const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.4, 8), bimMat({ color: 0x64748b }));
           pole.position.set(px, 2.2, -d * 0.36); pole.castShadow = true;
@@ -1784,11 +1794,17 @@
       const tower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.5, 3.2), bimMat({ color: structHex, metalness: 0.45 }, zn));
       tower.position.set(w * 0.28, 2.25, -d * 0.2); tower.castShadow = true; group.add(tower);
     }
-    if (st.toiture >= 20 || st.second_oeuvre >= 20) {
-      const conv = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.48, 0.95), bimMat({ color: 0x475569 }, zn));
-      conv.position.set(1.5, 2.3, 2.2); conv.rotation.z = -0.28; conv.castShadow = true; group.add(conv);
-      const pile = new THREE.Mesh(new THREE.ConeGeometry(2.4, 2.2, 12), bimMat({ map: TEX.earth, color: oreHex }));
-      pile.position.set(-3.2, 1.1, 2.5); pile.castShadow = true; group.add(pile);
+    if (st.toiture >= 15) {
+      const activeRoofStyle = zone.roofStyle || (typeof getProject === 'function' ? getProject().roofStyle : null) || 'chinois';
+      buildRoofByStyle(
+        group,
+        w,
+        d,
+        0.6 + totalWallH,
+        activeRoofStyle,
+        bimMat({ color: roofColorNum, roughness: 0.55 }, zn),
+        bimMat({ color: trimColorNum, roughness: 0.45 }, zn)
+      );
     }
   }
 
