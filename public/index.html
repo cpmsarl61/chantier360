@@ -4732,12 +4732,17 @@
             '<span class="font-bold text-slate-800">Compartiments &amp; Pièces (<span id="lblRoomCount">' + rooms.length + '</span> par niveau)</span>' +
             '<div class="flex flex-wrap items-center gap-2">' +
               '<label class="font-semibold text-slate-600">Zoom :</label>' +
-              '<select id="selZoomPlan" class="border border-slate-300 rounded px-2 py-1 text-xs font-bold bg-white">' +
-                '<option value="0.85">85% (Vue d\'ensemble)</option>' +
-                '<option value="1" selected>100% (Standard HD)</option>' +
-                '<option value="1.35">135% (Détail pièces)</option>' +
-                '<option value="1.75">175% (Très grand format)</option>' +
-              '</select>' +
+              '<div class="inline-flex items-center gap-1">' +
+                '<button type="button" id="btnZoomOutPlan" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-200 font-extrabold text-xs" title="Dézoomer">−</button>' +
+                '<select id="selZoomPlan" class="border border-slate-300 rounded px-2 py-1 text-xs font-bold bg-white">' +
+                  '<option value="0.75">75% (Vue complète)</option>' +
+                  '<option value="1" selected>100% (Standard HD)</option>' +
+                  '<option value="1.35">135% (Zoom moyen)</option>' +
+                  '<option value="1.75">175% (Grand détail)</option>' +
+                  '<option value="2.2">220% (Ultra détail)</option>' +
+                '</select>' +
+                '<button type="button" id="btnZoomInPlan" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-200 font-extrabold text-xs" title="Zoomer">+</button>' +
+              '</div>' +
               '<select id="selFloorPlan" class="border border-slate-300 rounded px-2.5 py-1 text-xs font-bold bg-white">' +
                 Array.from({ length: maxFl }, (_, f) => '<option value="' + (f + 1) + '">Niveau R+' + f + (f === 0 ? ' (Rez-de-chaussée)' : ' (Étage ' + f + ')') + '</option>').join('') +
               '</select>' +
@@ -4802,6 +4807,13 @@
       '</div>';
 
     showModal('Dossier Architecture Évolutif & Plan de Construction — ' + proj.name, modalHtml, () => true);
+    setTimeout(() => {
+      const mBox = document.querySelector('#modalContent')?.closest('.max-w-lg, .max-w-xl, .max-w-2xl, .max-w-3xl, .max-w-4xl, [class*="max-w-"]');
+      if (mBox) {
+        mBox.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl', 'max-w-3xl', 'max-w-4xl');
+        mBox.classList.add('max-w-6xl', 'w-[96vw]');
+      }
+    }, 10);
 
     setTimeout(() => {
       const cnv = document.getElementById('fullBlueprintCanvas');
@@ -4864,6 +4876,32 @@
 
       if (fls) fls.onchange = draw;
       if (zms) zms.onchange = draw;
+      const bZoomIn = document.getElementById('btnZoomInPlan');
+      const bZoomOut = document.getElementById('btnZoomOutPlan');
+      const stepZoom = (delta) => {
+        if (!zms) return;
+        const cur = Number(zms.value) || 1;
+        const next = Math.min(2.5, Math.max(0.6, Number((cur + delta).toFixed(2))));
+        let opt = Array.from(zms.options).find(o => Math.abs(Number(o.value) - next) < 0.05);
+        if (!opt) {
+          opt = document.createElement('option');
+          opt.value = String(next);
+          opt.textContent = Math.round(next * 100) + '%';
+          zms.appendChild(opt);
+        }
+        zms.value = opt.value;
+        draw();
+      };
+      if (bZoomIn) bZoomIn.onclick = () => stepZoom(0.25);
+      if (bZoomOut) bZoomOut.onclick = () => stepZoom(-0.25);
+      if (cnv && cnv.parentElement) {
+        cnv.parentElement.onwheel = (ev) => {
+          if (ev.ctrlKey || ev.metaKey) {
+            ev.preventDefault();
+            stepZoom(ev.deltaY < 0 ? 0.2 : -0.2);
+          }
+        };
+      }
       if (rng) rng.oninput = () => { if (animTimer) { clearInterval(animTimer); animTimer = null; } draw(); };
 
       document.querySelectorAll('[data-stage-pct]').forEach((btn) => {
@@ -5021,11 +5059,11 @@
           isExterior: false,
           room: rm,
           camPos: {
-            x: rx + Math.max(2.4, rm.dimW * 0.52),
-            y: yFloor + 4.35,
-            z: rz + Math.max(2.4, rm.dimD * 0.52)
+            x: rx + Math.max(3.6, rm.dimW * 0.72),
+            y: yFloor + Math.max(5.8, Math.max(rm.dimW, rm.dimD) * 0.85),
+            z: rz + Math.max(3.6, rm.dimD * 0.72)
           },
-          target: { x: rx, y: yFloor + 0.55, z: rz }
+          target: { x: rx, y: yFloor + 0.35, z: rz }
         });
       });
     }
@@ -5092,6 +5130,10 @@
     }
 
     if (typeof camera !== 'undefined' && camera && camera.position) {
+      if (typeof camera.fov !== 'undefined') {
+        camera.fov = stop.isExterior ? 45 : 68;
+        camera.updateProjectionMatrix();
+      }
       camera.position.set(stop.camPos.x, stop.camPos.y, stop.camPos.z);
       if (typeof controls !== 'undefined' && controls && controls.target) {
         controls.target.set(stop.target.x, stop.target.y, stop.target.z);
