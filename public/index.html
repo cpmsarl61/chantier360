@@ -3595,7 +3595,7 @@
           const defaultKind = v.type === 'Route et VRD' ? 'route' : v.type === 'Mine et carrière' ? 'mine' : v.type === 'Ouvrage d’art' ? 'pont' : v.type === 'Réseaux' ? 'reseau' : 'ouvrage';
           const floors = Math.max(1, Math.min(5, Number(v.floors || 1)));
           const roomNames = String(v.roomsCsv || '').split(',').map(x => x.trim()).filter(Boolean);
-          const _selCat = v.sc_buildingType || 'RESIDENTIAL'; const _selMod = (BUILDING_ARCH_CATALOG[_selCat] || []).find(x => x.id === v.sc_archModel) || null; const _selCat = v.sc_buildingType || 'RESIDENTIAL'; const _selMod = (BUILDING_ARCH_CATALOG[_selCat] || []).find(x => x.id === v.sc_archModel) || null; if (_selMod && v.type === 'Bâtiment') { v.floors = _selMod.floors; } const mainW = _selMod ? _selMod.w : (defaultKind === 'route' || defaultKind === 'pont' ? 28 : 14);
+          const _selCat = v.sc_buildingType || 'RESIDENTIAL'; const _selMod = (BUILDING_ARCH_CATALOG[_selCat] || []).find(x => x.id === v.sc_archModel) || null; if (_selMod && v.type === 'Bâtiment') { v.floors = _selMod.floors; } const mainW = _selMod ? _selMod.w : (defaultKind === 'route' || defaultKind === 'pont' ? 28 : 14);
           const mainD = _selMod ? _selMod.d : (defaultKind === 'route' || defaultKind === 'pont' ? 9 : 10);
           const cols = Math.max(1, Math.ceil(Math.sqrt(roomNames.length)));
           const rows = Math.max(1, Math.ceil(roomNames.length / cols));
