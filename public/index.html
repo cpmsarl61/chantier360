@@ -273,6 +273,41 @@
   // =========================================================================
   const TODAY_ISO = '2026-11-23';
   const STATUS_LIST = ['À faire', 'En cours', 'Terminée (attente contrôle)', 'Correction requise', 'Validée'];
+  
+  const BUILDING_TYPES_LIST = [
+    { v: 'RESIDENTIAL', t: 'Résidentiel / Villa (20 modèles)' },
+    { v: 'APARTMENT', t: 'Immeuble R+1 à R+5 (20 modèles)' },
+    { v: 'COMMERCIAL', t: 'Commercial / Bureaux (20 modèles)' },
+    { v: 'INDUSTRIAL', t: 'Industriel / Entrepôt (20 modèles)' },
+    { v: 'PUBLIC', t: 'Équipement Public (20 modèles)' }
+  ];
+  const _build20Models = (cat, names, baseW, baseD, baseFl) => {
+    const roofs = ['4_pentes', '2_pentes', 'terrasse', '1_pente', '3_pentes', 'multi_pentes', 'mansart', 'metallique'];
+    const colors = ['#1e3a8a', '#0f766e', '#7c2d12', '#334155', '#991b1b', '#0284c7', '#15803d', '#0f172a'];
+    return Array.from({ length: 20 }, (_, i) => {
+      const fl = baseFl + (i % 3);
+      const isMod = cat === 'APARTMENT' || (i % 2 === 0 && cat !== 'INDUSTRIAL');
+      return {
+        id: cat.toLowerCase() + '_' + String(i + 1).padStart(2, '0'),
+        label: String(i + 1).padStart(2, '0') + '. ' + (names[i] || ('Modèle ' + cat + ' #' + (i + 1))),
+        floors: fl, w: baseW + (i % 5) * 1.5, d: baseD + (i % 4),
+        roofType: cat === 'INDUSTRIAL' && i % 3 === 0 ? 'metallique' : roofs[i % roofs.length],
+        archStyle: cat === 'INDUSTRIAL' ? 'classic' : (isMod ? 'modern_prestige' : 'classic'),
+        wallColor: i % 4 === 1 ? '#fefce8' : '#f8fafc',
+        roofColor: colors[i % colors.length],
+        trimColor: isMod ? '#991b1b' : '#78350f',
+        rooms: cat === 'INDUSTRIAL' ? ['Halle Stockage', 'Quai', 'Bureau', 'Local TGBT'] : ['Hall / Salon', 'Espace 1', 'Espace 2', 'Bureau / Chambre', 'Sanitaires']
+      };
+    });
+  };
+  const BUILDING_ARCH_CATALOG = {
+    RESIDENTIAL: _build20Models('RESIDENTIAL', ['Villa Moderne Terrasse & Portail','Villa Duplex Balcons Vitrés','Pavillon Familial 4 Pentes','Villa Contemporaine Monopente','Résidence Prestige Colonnes','Villa Mansart Double Pente','Villa Multi-Pentes Croisées','Villa 3 Pentes Croupe','Maison Économique 2 Pentes','Villa Triplex Façade Vitrée','Villa Tropicale Grande Véranda','Maison Jumelée R+1','Villa Patio Central','Résidence Ambassadeur Fronton','Pavillon Dépendance','Villa Double Hauteur','Maisons en Bande Mitoyennes','Villa Balnéaire Toit Métal','Hôtel Particulier Haussmann','Villa Écologique Bi-Pente'], 12, 9, 1),
+    APARTMENT: _build20Models('APARTMENT', ['Immeuble Prestige Colonnes & Balcons Courbes','Immeuble Verrière Centrale','Immeuble Résidentiel Moderne','Petit Collectif 4 Appartements','Résidence Toit Terrasse Roof-Top','Immeuble Mixte Commerce RDC','Immeuble Grande Hauteur Panoramique','Résidence Étudiante / Studios','Immeuble Standing Toit Mansart','Immeuble Toiture Multi-Pentes','Immeuble Angle de Rue','Immeuble Social Économique','Résidence Appart-Hôtel','Immeuble Façade Vitrée Contemporaine','Immeuble Monopente Moderne','Immeuble Double Cage Escalier','Immeuble Duplex Superposés','Résidence Sécurisée avec Loge','Immeuble Toiture Bac Acier','Tour Résidentielle Prestige'], 15, 11, 3),
+    COMMERCIAL: _build20Models('COMMERCIAL', ['Immeuble Bureaux Mur-Rideau','Siège Social Colonnes Prestige','Centre Commercial Galerie','Agence Bancaire Moderne','Showroom Exposition Vitré','Hôtel Affaires R+4','Tour de Bureaux Panoramique','Supermarché Grande Surface','Ensemble Boutiques Alignées','Restaurant Lounge Panoramique','Immeuble Coworking & Incubateur','Clinique Privée / Cabinet Médical','Centre d’Affaires Style Mansart','Station-Service Boutique & Auvent','Marché Couvert Moderne','Pharmacie Centrale & Dépôt','Salle Polyvalente / Conférences','Data Center / Immeuble Télécom','Complexe Commercial Double Façade','Pavillon Guichet Unique'], 16, 12, 2),
+    INDUSTRIAL: _build20Models('INDUSTRIAL', ['Entrepôt Logistique Grande Portée','Usine Production & Bureaux','Hangar Métallique 2 Pentes','Entrepôt Frigorifique Isolé','Atelier Maintenance Engins Lourds','Unité Agro-Industrielle','Hangar Monopente Stockage','Centrale à Béton & Laboratoire','Base Vie Chantier & Bureaux','Dépôt Logistique Propre','Atelier Construction Métallique','Entrepôt Double Nef Multi-Pentes','Bâtiment Poste HTA & Groupes','Station Pompage & Traitement Eau','Hangar Agricole & Silo','Centre Contrôle Technique Poids Lourds','Immeuble Laboratoires Recherche','Hangar Portuaire Sous Douane','Unité Assemblage Industriel','Poste Pesée & Contrôle Accès'], 22, 14, 1),
+    PUBLIC: _build20Models('PUBLIC', ['École Primaire / Collège 6 Classes','Lycée / Université Colonnes & Galerie','Centre de Santé / Dispensaire','Hôpital Régional R+2','Mairie / Hôtel de Ville Fronton','Commissariat / Poste Sécurité','Bibliothèque / Centre Culturel','Gymnase / Complexe Sportif','Ministère / Direction Nationale','Tribunal / Palais de Justice','Centre Formation Professionnelle','Maternité / Centre Pédiatrique','École Maternelle / Crèche','Caserne Sapeurs-Pompiers','Gare Routière / Terminal','Maison des Jeunes / Foyer','Laboratoire National Analyses','Bureau de Poste / Agence Publique','Résidence Universitaire / Internat','Bâtiment Administratif Préfectoral'], 18, 11, 1)
+  };
+
   const PROJECT_TYPES = ['Bâtiment', 'Route et VRD', 'Mine et carrière', 'Ouvrage d’art', 'Réseaux'];
   const SUBTYPES_BY_TYPE = {
     'Bâtiment': [
@@ -1381,7 +1416,7 @@
     }
 
     // --- MODERN MULTI-STORY FACADE (BALCONIES, COLUMNS, ATRIUM, GATE) ---
-    if (floors >= 2 && builtH >= 2.6) {
+    if ((zone.archStyle === 'modern_prestige' || (floors >= 2 && zone.archStyle !== 'classic')) && builtH >= 2.2) {
       const glassRailMat = bimMat({ color: 0x64748b, transparent: true, opacity: 0.48, metalness: 0.35, roughness: 0.15 });
       const slabEdgeMat = bimMat({ color: 0x64748b, roughness: 0.65 });
       const colWhiteMat = bimMat({ color: 0xf8fafc, roughness: 0.35, metalness: 0.08 });
@@ -3390,6 +3425,17 @@
       selectField('type', 'Catégorie de chantier', PROJECT_TYPES, p.type) +
       '<div id="dedicatedTypeForm"></div>' +
       extraCreateHtml +
+      (() => {
+        if (p.type !== 'Bâtiment') return '';
+        const sc = p.siteConfig || {};
+        const b0 = (sc.buildings && sc.buildings[0]) || {};
+        const cat = b0.category || 'RESIDENTIAL';
+        const list = BUILDING_ARCH_CATALOG[cat] || BUILDING_ARCH_CATALOG.RESIDENTIAL;
+        return '<div id="archCatalogWrap" class="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">' +
+          selectField('sc_buildingType', 'Type de bâtiment', BUILDING_TYPES_LIST, cat) +
+          selectField('sc_archModel', 'Modèle d\x27architecture (20 modèles)', list.map(m => ({ v: m.id, t: m.label })), b0.archModelId || list[0].id) +
+        '</div>';
+      })() +
       inputField('client', 'Maître d’ouvrage', p.client) +
       '<div class="grid grid-cols-2 gap-2">' + inputField('country', 'Pays', p.country || 'Guinée') + inputField('location', 'Ville / Zone', p.location) + '</div>' +
       inputField('budget', 'Budget prévisionnel (GNF)', p.budget, 'number', 'min="0"') +
@@ -3517,8 +3563,8 @@
           const defaultKind = v.type === 'Route et VRD' ? 'route' : v.type === 'Mine et carrière' ? 'mine' : v.type === 'Ouvrage d’art' ? 'pont' : v.type === 'Réseaux' ? 'reseau' : 'ouvrage';
           const floors = Math.max(1, Math.min(5, Number(v.floors || 1)));
           const roomNames = String(v.roomsCsv || '').split(',').map(x => x.trim()).filter(Boolean);
-          const mainW = defaultKind === 'route' || defaultKind === 'pont' ? 28 : 14;
-          const mainD = defaultKind === 'route' || defaultKind === 'pont' ? 9 : 10;
+          const _selCat = v.sc_buildingType || 'RESIDENTIAL'; const _selMod = (BUILDING_ARCH_CATALOG[_selCat] || []).find(x => x.id === v.sc_archModel) || null; const mainW = _selMod ? _selMod.w : (defaultKind === 'route' || defaultKind === 'pont' ? 28 : 14);
+          const mainD = _selMod ? _selMod.d : (defaultKind === 'route' || defaultKind === 'pont' ? 9 : 10);
           const cols = Math.max(1, Math.ceil(Math.sqrt(roomNames.length)));
           const rows = Math.max(1, Math.ceil(roomNames.length / cols));
           const bPreset = getBuildingPreset((v.siteConfig && v.siteConfig.buildings && v.siteConfig.buildings[0] && v.siteConfig.buildings[0].category) || "RESIDENTIAL");
@@ -3645,7 +3691,7 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
 }
 
           const mainZoneName = v.name || 'Ouvrage principal';
-          const zones = [{ id: 'zn1_' + Date.now(), name: mainZoneName, kind: defaultKind, floors, x: 0, z: 0, w: mainW, d: mainD, rooms }];
+          const zones = [{ id: 'zn1_' + Date.now(), name: mainZoneName, kind: defaultKind, category: _selCat, archModelId: _selMod?.id, archStyle: _selMod?.archStyle, roofType: _selMod?.roofType, roofColor: _selMod?.roofColor, floors, x: 0, z: 0, w: mainW, d: mainD, rooms }];
           if (document.querySelector('#modalForm [name="withBaseVie"]')?.checked) {
             zones.push({ id: 'zn_bv_' + Date.now(), name: 'Base vie', kind: 'base_vie', x: -12, z: 12, w: 11, d: 7, rooms: [{ id: 'rm_bv_' + Date.now(), name: 'Bureau de chantier', dx: -2.5, dz: 0, desc: 'Direction & plans' }] });
           }
@@ -3666,6 +3712,29 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
           if (cloudState.session && cloudState.space) syncProjectToCloud(getProject());
         }
       });
+
+    
+    const bindArch20 = () => {
+      const f = document.getElementById('modalForm');
+      if (!f) return;
+      const tSel = f.querySelector('[name="sc_buildingType"]');
+      const mSel = f.querySelector('[name="sc_archModel"]');
+      if (!tSel || !mSel) return;
+      tSel.onchange = () => {
+        const list = BUILDING_ARCH_CATALOG[tSel.value] || BUILDING_ARCH_CATALOG.RESIDENTIAL;
+        mSel.innerHTML = list.map(m => '<option value="' + m.id + '">' + m.label + '</option>').join('');
+        mSel.onchange();
+      };
+      mSel.onchange = () => {
+        const list = BUILDING_ARCH_CATALOG[tSel.value] || BUILDING_ARCH_CATALOG.RESIDENTIAL;
+        const m = list.find(x => x.id === mSel.value) || list[0];
+        if (!m) return;
+        const set = (n, val) => { const el = f.querySelector('[name="' + n + '"]'); if (el) el.value = val; };
+        set('floors', m.floors);
+        set('roomsCsv', (m.rooms || []).join(', '));
+      };
+    };
+    bindArch20();
 
     if (!isEdit) {
       setTimeout(() => {
