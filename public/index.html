@@ -3845,22 +3845,21 @@
   function buildModelConstructionPlan(proj, zone, budgetTotal) {
     const bgt = Number(budgetTotal || (proj && proj.budget) || 350000000);
     const fl = Math.max(1, Number((zone && zone.floors) || (proj && proj.floors) || 1));
-    const w = Math.max(4, Number((zone && zone.w) || 14));
-    const d = Math.max(4, Number((zone && zone.d) || 10));
-    const modelLabel = String((zone && zone.modelLabel) || (proj && proj.archModelLabel) || (zone && zone.name) || (proj && proj.name) || 'Modèle standard');
+    const w = Math.max(6, Number((zone && zone.w) || 16));
+    const d = Math.max(6, Number((zone && zone.d) || 12));
+    const modelLabel = String((zone && zone.modelLabel) || (proj && proj.archModelLabel) || (zone && zone.name) || (proj && proj.name) || 'Modèle Architectural');
     const style = String((zone && zone.archStyle) || 'villa_veranda');
     const roof = String((zone && zone.roofType) || (proj && proj.materials && proj.materials.roofType) || '4_pentes');
-    const rooms = (zone && Array.isArray(zone.rooms) && zone.rooms.length)
-      ? zone.rooms.map((r, i) => typeof r === 'string' ? r : ((r && r.name) || ('Compartiment ' + (i + 1))))
-      : ['Entrée / Hall', 'Pièce Principale', 'Compartiment Technique', 'Espace Vie / Bureau', 'Sanitaires'];
+    const layout = getDetailedFloorLayout(proj, zone, 1);
+    const roomNames = layout.rooms.map(r => r.name);
 
     const phases = [
-      { stage: 'terrassement', name: '[' + modelLabel + '] 01. Préparation, implantation & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.10 },
-      { stage: 'fondations', name: '[' + modelLabel + '] 02. Fondations, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.18 },
-      { stage: 'gros_oeuvre', name: '[' + modelLabel + '] 03. Gros œuvre, structure & niveaux (' + fl + ' niv. · ' + style.replace(/_/g, ' ') + ')', pct: 0.28 },
-      { stage: 'toiture', name: '[' + modelLabel + '] 04. Charpente, couverture (' + roof.replace(/_/g, ' ') + ') & étanchéité', pct: 0.14 },
-      { stage: 'second_oeuvre', name: '[' + modelLabel + '] 05. Cloisons, pièces & compartiments (' + rooms.slice(0, 5).join(', ') + ')', pct: 0.14 },
-      { stage: 'second_oeuvre', name: '[' + modelLabel + '] 06. Réseaux MEP, menuiseries, enduits, revêtements & réception', pct: 0.16 }
+      { stage: 'terrassement', name: '[' + modelLabel + '] 01. Implantation géomètre, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.09 },
+      { stage: 'fondations', name: '[' + modelLabel + '] 02. Fouilles, béton de propreté, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.17 },
+      { stage: 'gros_oeuvre', name: '[' + modelLabel + '] 03. Structure BA : poteaux, poutres, escaliers & planchers (' + fl + ' niv. · ' + style.replace(/_/g, ' ') + ')', pct: 0.28 },
+      { stage: 'toiture', name: '[' + modelLabel + '] 04. Charpente, couverture (' + roof.replace(/_/g, ' ') + '), zinguerie & étanchéité', pct: 0.14 },
+      { stage: 'second_oeuvre', name: '[' + modelLabel + '] 05. Cloisonnement & distribution pièces (' + roomNames.slice(0, 6).join(', ') + ')', pct: 0.15 },
+      { stage: 'second_oeuvre', name: '[' + modelLabel + '] 06. Plomberie sanitaire, électricité CFO/CFA, menuiseries, carrelage & peinture', pct: 0.17 }
     ];
 
     const zId = (zone && zone.id) || null;
@@ -3885,26 +3884,247 @@
     return proj.tasks;
   }
 
-  function getArchitecturalRoomsForZone(proj, zone, floorNum = 1) {
-    const rawRooms = (zone && Array.isArray(zone.rooms) && zone.rooms.length)
-      ? zone.rooms
-      : [
-          { name: 'Hall & Accueil', desc: 'Circulation principale et accès' },
-          { name: 'Pièce Principale', desc: 'Espace principal' },
-          { name: 'Compartiment Est', desc: 'Bureau / chambre dédiée' },
-          { name: 'Compartiment Ouest', desc: 'Espace secondaire / rangement' },
-          { name: 'Cuisine / Office', desc: 'Zone technique & préparation' },
-          { name: 'Sanitaires & Gaines', desc: 'Blocs sanitaires & gaines techniques' }
+  // Distribution architecturale inspirée des catalogues professionnels (Drummond, Évolution Architecture, normes DAO)
+  function getDetailedFloorLayout(proj, zone, floorNum = 1) {
+    const bW = Math.max(8, Number((zone && zone.w) || 16));
+    const bD = Math.max(7, Number((zone && zone.d) || 12));
+    const style = String((zone && zone.archStyle) || '').toLowerCase();
+    const pType = String((proj && proj.type) || '').toLowerCase();
+    const flTotal = Math.max(1, Number((zone && zone.floors) || (proj && proj.floors) || 1));
+
+    let rooms = [];
+    if (style.includes('entrepot') || style.includes('industriel') || pType.includes('industriel')) {
+      rooms = [
+        { name: 'Nef Logistique & Rayonnage', kind: 'hall', zoneGroup: 'Exploitation', x: 0.0, y: 0.0, w: 0.68, h: 0.76, desc: 'Zone de stockage grande hauteur & allées chariots' },
+        { name: 'Quai Expédition / Réception', kind: 'garage', zoneGroup: 'Logistique', x: 0.0, y: 0.76, w: 0.68, h: 0.24, desc: 'Sas poids lourds & portes sectionnelles motorisées' },
+        { name: 'Bureaux Exploitation & Contrôle', kind: 'office', zoneGroup: 'Administration', x: 0.68, y: 0.0, w: 0.32, h: 0.36, desc: 'Postes dispatch, archives & salle briefing' },
+        { name: 'Local Technique TGBT & Compresseurs', kind: 'tech', zoneGroup: 'Technique', x: 0.68, y: 0.36, w: 0.32, h: 0.36, desc: 'Armoires électriques, groupe secours & sécurité incendie' },
+        { name: 'Vestiaires, Douches & Sanitaires', kind: 'bath', zoneGroup: 'Personnel', x: 0.68, y: 0.72, w: 0.32, h: 0.28, desc: 'Sanitaires H/F, vestiaires & point d\'eau' }
+      ];
+    } else if (style.includes('glass') || style.includes('bureau') || style.includes('civic') || style.includes('hospital')) {
+      if (floorNum === 1) {
+        rooms = [
+          { name: 'Parvis & Hall d\'Accueil', kind: 'hall', zoneGroup: 'Accueil', x: 0.0, y: 0.60, w: 0.42, h: 0.40, desc: 'Banque réception, contrôle d\'accès & attente' },
+          { name: 'Plateau Open-Space / Salle Principale', kind: 'living', zoneGroup: 'Activité', x: 0.0, y: 0.0, w: 0.56, h: 0.60, desc: 'Espace principal modulable éclairé sur façade' },
+          { name: 'Salle de Conseil / Réunion', kind: 'dining', zoneGroup: 'Réunion', x: 0.56, y: 0.0, w: 0.44, h: 0.40, desc: 'Salle conférence équipée audiovisuel' },
+          { name: 'Noyau Escalier & Ascenseur', kind: 'stairs', zoneGroup: 'Circulation', x: 0.42, y: 0.60, w: 0.22, h: 0.40, desc: 'Cage d\'escalier encloisonnée & gaine ascenseur' },
+          { name: 'Bureaux Direction & Secrétariat', kind: 'office', zoneGroup: 'Direction', x: 0.64, y: 0.40, w: 0.36, h: 0.36, desc: 'Bureaux cloisonnés vitrés & reprographie' },
+          { name: 'Sanitaires PMR & Local Serveur', kind: 'bath', zoneGroup: 'Services', x: 0.64, y: 0.76, w: 0.36, h: 0.24, desc: 'Sanitaires accessibles & baie brassage VDI' }
         ];
-    return rawRooms.map((rm, idx) => {
-      if (typeof rm === 'string') {
-        return { name: rm, desc: 'Compartiment R+' + (floorNum - 1) + ' · Lot #' + (idx + 1) };
+      } else {
+        rooms = [
+          { name: 'Plateau Bureaux Collaboratifs', kind: 'living', zoneGroup: 'Activité', x: 0.0, y: 0.0, w: 0.58, h: 0.54, desc: 'Postes de travail & alcôves acoustiques' },
+          { name: 'Bureaux Cadres & Direction', kind: 'office', zoneGroup: 'Direction', x: 0.58, y: 0.0, w: 0.42, h: 0.48, desc: 'Bureaux individuels sur façade' },
+          { name: 'Palier, Escalier & Ascenseur', kind: 'stairs', zoneGroup: 'Circulation', x: 0.40, y: 0.54, w: 0.22, h: 0.46, desc: 'Circulation verticale étage R+' + (floorNum - 1) },
+          { name: 'Salle Projet & Tisanerie', kind: 'dining', zoneGroup: 'Réunion', x: 0.0, y: 0.54, w: 0.40, h: 0.46, desc: 'Espace réunion & pause café' },
+          { name: 'Sanitaires & Gaine Technique', kind: 'bath', zoneGroup: 'Services', x: 0.62, y: 0.48, w: 0.38, h: 0.52, desc: 'Blocs sanitaires étage & colonne humide' }
+        ];
       }
-      return {
-        name: (rm && rm.name) || ('Compartiment ' + (idx + 1)),
-        desc: (rm && rm.desc) || ('Compartiment R+' + (floorNum - 1) + ' · Lot #' + (idx + 1))
-      };
-    });
+    } else if (flTotal === 1) {
+      // Villa Plain-Pied complète : Séparation stricte Espace Jour (Gauche/Centre) et Espace Nuit (Droite) + Garage/Véranda
+      rooms = [
+        { name: 'Véranda d\'Entrée Couverte', kind: 'porch', zoneGroup: 'Extérieur', x: 0.0, y: 0.76, w: 0.34, h: 0.24, desc: 'Porche d\'accueil couvert avec colonnade' },
+        { name: 'Hall & Vestiaire Entrée', kind: 'hall', zoneGroup: 'Jour', x: 0.34, y: 0.76, w: 0.22, h: 0.24, desc: 'Dégagement entrée avec placard intégré' },
+        { name: 'Grand Séjour / Salon', kind: 'living', zoneGroup: 'Jour', x: 0.0, y: 0.32, w: 0.44, h: 0.44, desc: 'Pièce de vie lumineuse avec baie vitrée sur terrasse' },
+        { name: 'Salle à Manger', kind: 'dining', zoneGroup: 'Jour', x: 0.0, y: 0.0, w: 0.36, h: 0.32, desc: 'Espace repas traversant ouvert sur cuisine' },
+        { name: 'Cuisine avec Îlot & Cellier', kind: 'kitchen', zoneGroup: 'Jour', x: 0.36, y: 0.0, w: 0.26, h: 0.32, desc: 'Plan en L, îlot central, garde-manger & buanderie' },
+        { name: 'Dégagement Nuit', kind: 'hall', zoneGroup: 'Circulation', x: 0.44, y: 0.32, w: 0.18, h: 0.44, desc: 'Sas acoustique séparant espace jour et chambres' },
+        { name: 'Suite Parentale + Dressing', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.62, y: 0.0, w: 0.38, h: 0.42, desc: 'Chambre principale lit King-size + dressing walk-in' },
+        { name: 'Salle d\'Eau Privée Suite', kind: 'bath', zoneGroup: 'Nuit', x: 0.62, y: 0.42, w: 0.38, h: 0.18, desc: 'Double vasque, douche à l\'italienne & WC suspendu' },
+        { name: 'Chambre 2 + Salle d\'Eau', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.62, y: 0.60, w: 0.38, h: 0.40, desc: 'Chambre secondaire avec placard & sanitaires' }
+      ];
+    } else if (floorNum === 1) {
+      // Rez-de-chaussée Duplex / Triplex : Garage intégré, Véranda, Grand Séjour, Salle à manger, Cuisine + Cellier, Chambre Amis, Escalier
+      rooms = [
+        { name: 'Garage Couvert & Cellier', kind: 'garage', zoneGroup: 'Annexe', x: 0.0, y: 0.0, w: 0.32, h: 0.44, desc: 'Stationnement véhicule + accès direct cellier cuisine' },
+        { name: 'Véranda & Porche Entrée', kind: 'porch', zoneGroup: 'Extérieur', x: 0.0, y: 0.74, w: 0.36, h: 0.26, desc: 'Terrasse d\'entrée couverte façade principale' },
+        { name: 'Grand Séjour / Salon', kind: 'living', zoneGroup: 'Jour', x: 0.0, y: 0.44, w: 0.46, h: 0.30, desc: 'Salon familial avec grandes baies vitrées' },
+        { name: 'Cuisine Équipée & Îlot', kind: 'kitchen', zoneGroup: 'Jour', x: 0.32, y: 0.0, w: 0.32, h: 0.26, desc: 'Cuisine moderne avec îlot repas & arrière-cuisine' },
+        { name: 'Salle à Manger', kind: 'dining', zoneGroup: 'Jour', x: 0.32, y: 0.26, w: 0.32, h: 0.18, desc: 'Espace réception attenant au séjour' },
+        { name: 'Hall & Escalier Principal', kind: 'stairs', zoneGroup: 'Circulation', x: 0.46, y: 0.44, w: 0.22, h: 0.34, desc: 'Hall central, vide sur séjour & volée escalier R+1' },
+        { name: 'WC Visiteurs & Vestiaire', kind: 'bath', zoneGroup: 'Jour', x: 0.36, y: 0.78, w: 0.32, h: 0.22, desc: 'Sanitaires invités & placard d\'entrée' },
+        { name: 'Chambre Amis / Bureau RDC', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.64, y: 0.0, w: 0.36, h: 0.56, desc: 'Chambre autonome RDC avec rangement mural' },
+        { name: 'Salle d\'Eau RDC', kind: 'bath', zoneGroup: 'Nuit', x: 0.68, y: 0.56, w: 0.32, h: 0.44, desc: 'Douche, lavabo & WC privatif RDC' }
+      ];
+    } else if (floorNum === 2) {
+      // Étage R+1 : Suite Parentale complète (Chambre + Dressing + SDB), 2 Chambres enfants, Mezzanine/Palier, Balcon
+      rooms = [
+        { name: 'Suite Parentale', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.0, y: 0.0, w: 0.46, h: 0.52, desc: 'Suite parentale spacieuse avec coin lecture' },
+        { name: 'Dressing Walk-In & SDB Suite', kind: 'bath', zoneGroup: 'Nuit', x: 0.0, y: 0.52, w: 0.34, h: 0.48, desc: 'Dressing double, baignoire, douche & double vasque' },
+        { name: 'Balcon / Loggia Façade', kind: 'porch', zoneGroup: 'Extérieur', x: 0.34, y: 0.76, w: 0.36, h: 0.24, desc: 'Terrasse haute avec garde-corps vitré' },
+        { name: 'Palier Mezzanine & Escalier', kind: 'stairs', zoneGroup: 'Circulation', x: 0.46, y: 0.36, w: 0.24, h: 0.40, desc: 'Distribution étage R+1 & accès niveau supérieur' },
+        { name: 'Chambre 2 (Enfant)', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.46, y: 0.0, w: 0.54, h: 0.36, desc: 'Chambre avec placard intégré & bureau' },
+        { name: 'Chambre 3 (Enfant / Amis)', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.70, y: 0.36, w: 0.30, h: 0.40, desc: 'Chambre lumineuse avec rangement' },
+        { name: 'Salle d\'Eau Étage R+1', kind: 'bath', zoneGroup: 'Nuit', x: 0.70, y: 0.76, w: 0.30, h: 0.24, desc: 'Salle d\'eau commune étage & lingerie' }
+      ];
+    } else {
+      // Étage R+2 et plus (Triplex / Immeuble)
+      rooms = [
+        { name: 'Salon Privatif / Penthouse', kind: 'living', zoneGroup: 'Jour', x: 0.0, y: 0.0, w: 0.54, h: 0.54, desc: 'Salon panoramique R+' + (floorNum - 1) + ' avec baie vitrée' },
+        { name: 'Grande Terrasse Panoramique', kind: 'porch', zoneGroup: 'Extérieur', x: 0.0, y: 0.54, w: 0.54, h: 0.46, desc: 'Terrasse toit accessible & pergola' },
+        { name: 'Palier & Cage Escalier', kind: 'stairs', zoneGroup: 'Circulation', x: 0.54, y: 0.42, w: 0.18, h: 0.34, desc: 'Arrivée escalier niveau R+' + (floorNum - 1) },
+        { name: 'Suite Panoramique / Studio', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.54, y: 0.0, w: 0.46, h: 0.42, desc: 'Chambre supérieure avec vue dégagée' },
+        { name: 'Salle d\'Eau & Buanderie', kind: 'bath', zoneGroup: 'Services', x: 0.72, y: 0.42, w: 0.28, h: 0.58, desc: 'Sanitaires complets & local buanderie' }
+      ];
+    }
+
+    if (zone && Array.isArray(zone.rooms) && zone.rooms.length > 0) {
+      zone.rooms.forEach((customRm, idx) => {
+        if (rooms[idx]) {
+          rooms[idx].name = typeof customRm === 'string' ? customRm : ((customRm && customRm.name) || rooms[idx].name);
+          if (typeof customRm === 'object' && customRm && customRm.desc) rooms[idx].desc = customRm.desc;
+        }
+      });
+    }
+
+    return {
+      bW,
+      bD,
+      rooms: rooms.map((r, i) => ({
+        ...r,
+        code: 'P' + floorNum + '.' + String(i + 1).padStart(2, '0'),
+        areaM2: Number((r.w * bW * r.h * bD).toFixed(1))
+      }))
+    };
+  }
+
+  function getArchitecturalRoomsForZone(proj, zone, floorNum = 1) {
+    return getDetailedFloorLayout(proj, zone, floorNum).rooms;
+  }
+
+  function drawDimensionLine(ctx, x1, y1, x2, y2, label, offset = 18) {
+    ctx.save();
+    ctx.strokeStyle = '#334155';
+    ctx.fillStyle = '#0f172a';
+    ctx.lineWidth = 1;
+    ctx.font = 'bold 9.5px sans-serif';
+
+    const isHoriz = Math.abs(y2 - y1) < 1;
+    if (isHoriz) {
+      const yy = y1 + offset;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(x1, yy + (offset < 0 ? -4 : 4));
+      ctx.moveTo(x2, y2); ctx.lineTo(x2, yy + (offset < 0 ? -4 : 4));
+      ctx.moveTo(x1, yy); ctx.lineTo(x2, yy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x1 - 3, yy + 3); ctx.lineTo(x1 + 3, yy - 3);
+      ctx.moveTo(x2 - 3, yy + 3); ctx.lineTo(x2 + 3, yy - 3);
+      ctx.stroke();
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect((x1 + x2) / 2 - tw / 2 - 4, yy - 7, tw + 8, 13);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(label, (x1 + x2) / 2 - tw / 2, yy + 3);
+    } else {
+      const xx = x1 + offset;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(xx + (offset < 0 ? -4 : 4), y1);
+      ctx.moveTo(x2, y2); ctx.lineTo(xx + (offset < 0 ? -4 : 4), y2);
+      ctx.moveTo(xx, y1); ctx.lineTo(xx, y2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(xx - 3, y1 + 3); ctx.lineTo(xx + 3, y1 - 3);
+      ctx.moveTo(xx - 3, y2 + 3); ctx.lineTo(xx + 3, y2 - 3);
+      ctx.stroke();
+      ctx.translate(xx - 4, (y1 + y2) / 2);
+      ctx.rotate(-Math.PI / 2);
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-tw / 2 - 4, -7, tw + 8, 13);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(label, -tw / 2, 3);
+    }
+    ctx.restore();
+  }
+
+  function drawRoomArchitecturalSymbols(ctx, rm, rx, ry, rw, rd) {
+    ctx.save();
+    ctx.strokeStyle = '#64748b';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.lineWidth = 1;
+
+    if (rm.kind === 'stairs') {
+      const pad = 6;
+      const sx = rx + pad, sy = ry + pad, sw = Math.max(20, rw - pad * 2), sh = Math.max(24, rd - pad * 2);
+      ctx.strokeRect(sx, sy, sw, sh);
+      const steps = Math.max(7, Math.min(15, Math.floor(sh / 5)));
+      for (let i = 1; i < steps; i++) {
+        const yy = sy + (sh * i) / steps;
+        ctx.beginPath(); ctx.moveTo(sx, yy); ctx.lineTo(sx + sw, yy); ctx.stroke();
+      }
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(sx + sw / 2, sy + sh - 4);
+      ctx.lineTo(sx + sw / 2, sy + 6);
+      ctx.lineTo(sx + sw / 2 - 4, sy + 11);
+      ctx.moveTo(sx + sw / 2, sy + 6);
+      ctx.lineTo(sx + sw / 2 + 4, sy + 11);
+      ctx.stroke();
+    } else if (rm.kind === 'bedroom') {
+      const bw = Math.min(rw * 0.46, 42);
+      const bh = Math.min(rd * 0.42, 34);
+      const bx = rx + rw - bw - 8;
+      const by = ry + (rd - bh) / 2 + 4;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx + bw - 9, by + 3, 6, bh / 2 - 5);
+      ctx.strokeRect(bx + bw - 9, by + bh / 2 + 2, 6, bh / 2 - 5);
+      ctx.strokeRect(rx + 6, ry + rd - 13, Math.min(rw * 0.42, 38), 7);
+    } else if (rm.kind === 'living') {
+      const sw = Math.min(rw * 0.46, 50);
+      const sh = Math.min(rd * 0.34, 30);
+      const sx = rx + 10;
+      const sy = ry + rd - sh - 10;
+      ctx.strokeRect(sx, sy + sh - 10, sw, 10);
+      ctx.strokeRect(sx, sy, 10, sh);
+      ctx.strokeRect(sx + 16, sy + 4, Math.max(14, sw - 22), Math.max(10, sh - 18));
+    } else if (rm.kind === 'dining') {
+      const tw = Math.min(rw * 0.42, 38);
+      const th = Math.min(rd * 0.36, 22);
+      const tx = rx + (rw - tw) / 2;
+      const ty = ry + (rd - th) / 2 + 5;
+      ctx.strokeRect(tx, ty, tw, th);
+      ctx.fillRect(tx, ty, tw, th);
+    } else if (rm.kind === 'kitchen') {
+      ctx.strokeRect(rx + 4, ry + 4, rw - 8, 10);
+      ctx.strokeRect(rx + 4, ry + 14, 10, Math.min(rd - 20, 32));
+      // Îlot central cuisine
+      if (rw > 56 && rd > 46) {
+        ctx.strokeRect(rx + rw * 0.36, ry + rd * 0.46, rw * 0.42, 12);
+        ctx.fillRect(rx + rw * 0.36, ry + rd * 0.46, rw * 0.42, 12);
+      }
+    } else if (rm.kind === 'bath') {
+      ctx.strokeRect(rx + 5, ry + 5, Math.min(22, rw * 0.35), Math.min(18, rd * 0.35));
+      ctx.beginPath(); ctx.arc(rx + rw - 12, ry + 12, 4, 0, Math.PI * 2); ctx.stroke();
+    } else if (rm.kind === 'garage') {
+      // Gabarit véhicule schématique dans le garage
+      const vw = Math.min(rw * 0.56, 36);
+      const vh = Math.min(rd * 0.62, 62);
+      const vx = rx + (rw - vw) / 2;
+      const vy = ry + (rd - vh) / 2 + 6;
+      ctx.setLineDash([3, 2]);
+      ctx.strokeRect(vx, vy, vw, vh);
+      ctx.setLineDash([]);
+    } else if (rm.kind === 'porch') {
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(rx + 4, ry + 4, rw - 8, rd - 8);
+      ctx.setLineDash([]);
+    }
+
+    // Symbole porte battante (arc 90°)
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 1.2;
+    const doorR = Math.min(11, rw * 0.16, rd * 0.16);
+    if (doorR >= 5) {
+      ctx.beginPath();
+      ctx.moveTo(rx + 6, ry + rd);
+      ctx.lineTo(rx + 6, ry + rd - doorR);
+      ctx.arc(rx + 6, ry + rd, doorR, -Math.PI / 2, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function renderArchitecturalBlueprintCanvas(canvas, proj, opts = {}) {
@@ -3913,27 +4133,32 @@
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = canvas.clientWidth || 860;
-    const cssH = canvas.clientHeight || 430;
+    const cssW = canvas.clientWidth || 920;
+    const cssH = canvas.clientHeight || 500;
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    // Fond papier calque DAO
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, cssW, cssH);
 
+    // Grille millimétrée discrète
     ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-    for (let gx = 20; gx < cssW - 20; gx += 20) {
-      ctx.beginPath(); ctx.moveTo(gx, 20); ctx.lineTo(gx, cssH - 72); ctx.stroke();
+    ctx.lineWidth = 0.7;
+    for (let gx = 16; gx < cssW - 16; gx += 16) {
+      ctx.beginPath(); ctx.moveTo(gx, 16); ctx.lineTo(gx, cssH - 92); ctx.stroke();
     }
-    for (let gy = 20; gy < cssH - 72; gy += 20) {
-      ctx.beginPath(); ctx.moveTo(20, gy); ctx.lineTo(cssW - 20, gy); ctx.stroke();
+    for (let gy = 16; gy < cssH - 92; gy += 16) {
+      ctx.beginPath(); ctx.moveTo(16, gy); ctx.lineTo(cssW - 16, gy); ctx.stroke();
     }
 
+    // Double cadre d'architecture
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(10, 10, cssW - 20, cssH - 20);
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(8, 8, cssW - 16, cssH - 16);
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(12, 12, cssW - 24, cssH - 24);
 
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
     const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || {
@@ -3944,152 +4169,262 @@
       rooms: []
     };
 
-    const bW = Math.max(5, Number(mainZ.w) || 16);
-    const bD = Math.max(5, Number(mainZ.d) || 12);
     const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
     const activeFloor = Math.min(flCount, Math.max(1, Number(opts.floor || 1)));
+    const layout = getDetailedFloorLayout(proj, mainZ, activeFloor);
+    const bW = layout.bW;
+    const bD = layout.bD;
 
-    const availW = Math.max(180, cssW - 160);
-    const availH = Math.max(140, cssH - 170);
-    const scale = Math.min(availW / (bW + 6), availH / (bD + 5));
+    const availW = Math.max(220, cssW - 200);
+    const availH = Math.max(170, cssH - 210);
+    const scale = Math.min(availW / (bW + 4), availH / (bD + 4));
     const mPxW = bW * scale;
     const mPxD = bD * scale;
-    const mLeft = 80 + (availW - mPxW) / 2;
-    const mTop = 64 + (availH - mPxD) / 2;
+    const mLeft = 100 + (availW - mPxW) / 2;
+    const mTop = 68 + (availH - mPxD) / 2;
 
+    // En-tête technique de planche
     const modelName = (mainZ && mainZ.modelLabel) || proj.archModelLabel || proj.name || 'CHANTIER';
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 12px sans-serif';
     ctx.fillText(
-      'PLAN ARCHITECTURAL COMPLET (DÉBUT → FIN) — ' + String(modelName).toUpperCase() + ' | Niveau R+' + (activeFloor - 1) + '/' + flCount,
-      22,
-      32
+      'DOSSIER ARCHITECTURAL D\'EXÉCUTION (DCE) — ' + String(modelName).toUpperCase() + ' | NIVEAU R+' + (activeFloor - 1) + ' / ' + flCount,
+      20,
+      30
+    );
+    ctx.fillStyle = '#475569';
+    ctx.font = '10px sans-serif';
+    ctx.fillText(
+      'Échelle ~ 1:' + Math.max(25, Math.round(1000 / scale)) + ' · Emprise : ' + bW.toFixed(1) + ' m × ' + bD.toFixed(1) + ' m (' + (bW * bD).toFixed(1) + ' m²/niv.) · Distribution Jour / Nuit / Services',
+      20,
+      44
     );
 
+    // Rose des vents (Nord)
+    const nx = cssW - 44, ny = 36;
+    ctx.save();
+    ctx.strokeStyle = '#0f172a';
+    ctx.fillStyle = '#0f172a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(nx, ny, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(nx, ny + 9); ctx.lineTo(nx, ny - 10); ctx.lineTo(nx - 4, ny - 3); ctx.moveTo(nx, ny - 10); ctx.lineTo(nx + 4, ny - 3); ctx.stroke();
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText('N', nx - 3, ny - 15);
+    ctx.restore();
+
+    // Ligne de coupe architecturale A — A'
+    ctx.save();
+    ctx.strokeStyle = '#dc2626';
+    ctx.setLineDash([8, 4, 2, 4]);
+    ctx.lineWidth = 1.2;
+    const cutY = mTop + mPxD * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(mLeft - 24, cutY);
+    ctx.lineTo(mLeft + mPxW + 24, cutY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('A', mLeft - 34, cutY + 3);
+    ctx.fillText('A\'', mLeft + mPxW + 27, cutY + 3);
+    ctx.restore();
+
+    // Ombre portée
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+    ctx.fillRect(mLeft + 5, mTop + 5, mPxW, mPxD);
+
+    // Dallage intérieur
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(mLeft, mTop, mPxW, mPxD);
 
-    const rooms = getArchitecturalRoomsForZone(proj, mainZ, activeFloor);
-    const cols = Math.max(1, Math.ceil(Math.sqrt(rooms.length)));
-    const rows = Math.max(1, Math.ceil(rooms.length / cols));
-    const roomBg = ['#eff6ff', '#f0fdf4', '#fefce8', '#fdf2f8', '#f5f3ff', '#ecfeff'];
+    const kindColors = {
+      porch: '#fefce8',
+      living: '#eff6ff',
+      dining: '#f0fdf4',
+      kitchen: '#fff7ed',
+      stairs: '#f1f5f9',
+      bedroom: '#f5f3ff',
+      bath: '#ecfeff',
+      office: '#eef2ff',
+      hall: '#f8fafc',
+      garage: '#f1f5f9',
+      tech: '#fef2f2'
+    };
 
-    rooms.forEach((rm, idx) => {
-      const cIdx = idx % cols;
-      const rIdx = Math.floor(idx / cols);
-      const rw = mPxW / cols;
-      const rd = mPxD / rows;
-      const rx = mLeft + cIdx * rw;
-      const ry = mTop + rIdx * rd;
+    layout.rooms.forEach((rm) => {
+      const rx = mLeft + rm.x * mPxW;
+      const ry = mTop + rm.y * mPxD;
+      const rw = rm.w * mPxW;
+      const rd = rm.h * mPxD;
 
-      ctx.fillStyle = roomBg[idx % roomBg.length];
+      ctx.fillStyle = kindColors[rm.kind] || '#f8fafc';
       ctx.fillRect(rx, ry, rw, rd);
 
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.6;
+      drawRoomArchitecturalSymbols(ctx, rm, rx, ry, rw, rd);
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.8;
       ctx.strokeRect(rx, ry, rw, rd);
 
-      ctx.strokeStyle = '#0284c7';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(rx + 14, ry + rd - 4, 8, -Math.PI / 2, 0);
-      ctx.stroke();
-
-      const areaM2 = ((rw / scale) * (rd / scale)).toFixed(1);
       ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(String(rm.name).slice(0, 24), rx + 6, ry + 15);
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.fillText(rm.code + ' · ' + String(rm.name).slice(0, 22), rx + 6, ry + 14);
 
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = '#334155';
       ctx.font = '9px sans-serif';
-      ctx.fillText(areaM2 + ' m² · R+' + (activeFloor - 1), rx + 6, ry + 27);
+      ctx.fillText(rm.areaM2.toFixed(1) + ' m² · ' + (rm.zoneGroup || ''), rx + 6, ry + 25);
     });
 
+    // Murs porteurs périphériques épais (double paroi)
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 4.5;
     ctx.strokeRect(mLeft, mTop, mPxW, mPxD);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillText('Façade / Longueur : ' + bW.toFixed(1) + ' m', mLeft + mPxW / 2 - 64, mTop - 10);
-
-    ctx.save();
-    ctx.translate(mLeft - 14, mTop + mPxD / 2 + 42);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillText('Profondeur : ' + bD.toFixed(1) + ' m', 0, 0);
-    ctx.restore();
-
-    const cartY = cssH - 64;
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(18, cartY, cssW - 36, 46);
-    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 1;
-    ctx.strokeRect(18, cartY, cssW - 36, 46);
+    ctx.strokeRect(mLeft + 3, mTop + 3, mPxW - 6, mPxD - 6);
 
+    // Fenêtres & baies vitrées sur façades
+    ctx.fillStyle = '#bae6fd';
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 1.2;
+    [0.18, 0.5, 0.82].forEach((ratio) => {
+      const wx = mLeft + mPxW * ratio - 13;
+      ctx.fillRect(wx, mTop - 2, 26, 4);
+      ctx.strokeRect(wx, mTop - 2, 26, 4);
+      ctx.fillRect(wx, mTop + mPxD - 2, 26, 4);
+      ctx.strokeRect(wx, mTop + mPxD - 2, 26, 4);
+    });
+
+    // Cotations extérieures
+    drawDimensionLine(ctx, mLeft, mTop, mLeft + mPxW, mTop, bW.toFixed(2) + ' m (Façade Principale)', -16);
+    drawDimensionLine(ctx, mLeft, mTop + mPxD, mLeft + mPxW, mTop + mPxD, bW.toFixed(2) + ' m', 18);
+    drawDimensionLine(ctx, mLeft, mTop, mLeft, mTop + mPxD, bD.toFixed(2) + ' m', -20);
+    drawDimensionLine(ctx, mLeft + mPxW, mTop, mLeft + mPxW, mTop + mPxD, bD.toFixed(2) + ' m', 20);
+
+    // Légende DAO + Cartouche professionnel en pied de planche
+    const cartY = cssH - 84;
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(16, cartY, cssW - 32, 66);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(16, cartY, cssW - 32, 66);
+
+    // Bandeau légende symboles DAO en haut du cartouche
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(16, cartY, cssW - 32, 16);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 8.5px sans-serif';
+    ctx.fillText(
+      'LÉGENDE DAO :  [ ══ ] Mur porteur BA   [ ── ] Cloison distribution   [ ◠ ] Porte battante 90°   [ ▭ ] Baie / Fenêtre vitrée   [ ≡↑ ] Escalier   [ A—A\' ] Plan de coupe',
+      24,
+      cartY + 11
+    );
+
+    const bodyY = cartY + 16;
+    const col1 = 16 + (cssW - 32) * 0.44;
+    const col2 = 16 + (cssW - 32) * 0.74;
+    ctx.beginPath();
+    ctx.moveTo(16, bodyY); ctx.lineTo(cssW - 16, bodyY);
+    ctx.moveTo(col1, bodyY); ctx.lineTo(col1, cartY + 66);
+    ctx.moveTo(col2, bodyY); ctx.lineTo(col2, cartY + 66);
+    ctx.stroke();
+
+    const totalArea = (bW * bD * flCount).toFixed(1);
     const tCount = Array.isArray(proj.tasks) ? proj.tasks.length : 0;
+
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 10px sans-serif';
-    ctx.fillText(
-      'Pièces & Compartiments : ' + rooms.length + ' · Tâches planifiées : ' + tCount + ' · Budget : ' + fmtGNF(proj.budget || 0),
-      28,
-      cartY + 18
-    );
+    ctx.fillText('PROJET : ' + String(proj.name || '').slice(0, 34), 24, bodyY + 16);
+    ctx.font = '9.5px sans-serif';
+    ctx.fillStyle = '#334155';
+    ctx.fillText('Modèle : ' + String(modelName).slice(0, 34) + ' · ' + flCount + ' niveau(x)', 24, bodyY + 30);
+    ctx.fillText('Surface totale : ' + totalArea + ' m² (' + layout.rooms.length + ' pièces/niv.)', 24, bodyY + 44);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('PHASE : EXÉCUTION (DCE)', col1 + 8, bodyY + 16);
+    ctx.font = '9.5px sans-serif';
+    ctx.fillStyle = '#334155';
+    ctx.fillText('Niveau : R+' + (activeFloor - 1) + ' / R+' + (flCount - 1), col1 + 8, bodyY + 30);
+    ctx.fillText('Tâches planifiées : ' + tCount, col1 + 8, bodyY + 44);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('BUDGET ESTIMÉ', col2 + 8, bodyY + 16);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = '#0369a1';
+    ctx.fillText(fmtGNF(proj.budget || 0), col2 + 8, bodyY + 31);
+    ctx.font = '9px sans-serif';
     ctx.fillStyle = '#475569';
-    ctx.fillText(
-      'Chaîne complète : 01. Terrassement → 02. Fondations → 03. Gros œuvre → 04. Toiture → 05. Pièces & Compartiments → 06. Réseaux & Finitions',
-      28,
-      cartY + 34
-    );
+    ctx.fillText('CHANTIER360 BIM', col2 + 8, bodyY + 44);
   }
 
   function exportProjectPlanPDF(proj) {
     if (!proj) return;
-    const cnv = document.getElementById('fullBlueprintCanvas');
-    const imgUrl = cnv ? cnv.toDataURL('image/png') : '';
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
-    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || {};
-    const rooms = getArchitecturalRoomsForZone(proj, mainZ, 1);
-    const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1 };
+    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
 
-    const win = window.open('', '_blank', 'width=1024,height=768');
+    const floorImages = [];
+    const offCanvas = document.createElement('canvas');
+    offCanvas.style.width = '920px';
+    offCanvas.style.height = '500px';
+    offCanvas.width = 920;
+    offCanvas.height = 500;
+    for (let f = 1; f <= flCount; f++) {
+      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: f });
+      floorImages.push({
+        floor: f,
+        img: offCanvas.toDataURL('image/png'),
+        rooms: getArchitecturalRoomsForZone(proj, mainZ, f)
+      });
+    }
+
+    const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
+    const win = window.open('', '_blank', 'width=1060,height=800');
     if (!win) {
       toast('Autorisez les fenêtres pop-up pour générer le PDF.', 'error');
       return;
     }
 
+    const levelsHtml = floorImages.map((fi) =>
+      '<div style="page-break-inside:avoid;margin-bottom:18px">' +
+      '<h2>Plan Architectural — Niveau R+' + (fi.floor - 1) + ' (' + fi.rooms.length + ' pièces &amp; compartiments)</h2>' +
+      '<img src="' + fi.img + '" alt="Plan Niveau R+' + (fi.floor - 1) + '">' +
+      '<table><thead><tr><th>Code</th><th>Zone</th><th>Pièce / Compartiment</th><th>Surface</th><th>Affectation &amp; Détails</th></tr></thead><tbody>' +
+      fi.rooms.map((r) => '<tr><td><strong>' + esc(r.code) + '</strong></td><td>' + esc(r.zoneGroup || '') + '</td><td><strong>' + esc(r.name) + '</strong></td><td>' + r.areaM2.toFixed(1) + ' m²</td><td>' + esc(r.desc) + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    ).join('');
+
     win.document.write(
-      '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Plan Architecture &amp; Construction PDF - ' + esc(proj.name) + '</title>' +
+      '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Dossier Plan Architecture &amp; Construction PDF - ' + esc(proj.name) + '</title>' +
       '<style>' +
-      'body{font-family:Arial,sans-serif;color:#0f172a;margin:24px;line-height:1.45}' +
-      'h1{font-size:18px;margin:0 0 6px;color:#0f172a}' +
-      'h2{font-size:13px;margin:18px 0 8px;border-bottom:2px solid #0f172a;padding-bottom:4px;text-transform:uppercase}' +
-      'table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}' +
+      'body{font-family:Arial,sans-serif;color:#0f172a;margin:22px;line-height:1.45}' +
+      'h1{font-size:18px;margin:0 0 6px;color:#0f172a;border-bottom:3px solid #0f172a;padding-bottom:6px}' +
+      'h2{font-size:13px;margin:16px 0 8px;border-bottom:2px solid #0f172a;padding-bottom:4px;text-transform:uppercase}' +
+      'table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px}' +
       'th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}' +
       'th{background:#f1f5f9;font-weight:700}' +
-      'img{width:100%;max-height:400px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc}' +
+      'img{width:100%;max-height:440px;object-fit:contain;border:1px solid #94a3b8;border-radius:6px;background:#f8fafc;margin-bottom:8px}' +
       '@media print{.no-print{display:none}}' +
       '</style></head><body>' +
       '<div class="no-print" style="margin-bottom:14px">' +
-      '<button onclick="window.print()" style="padding:8px 16px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Enregistrer / Imprimer en PDF</button>' +
+      '<button onclick="window.print()" style="padding:9px 18px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Enregistrer / Imprimer le Dossier PDF</button>' +
       '</div>' +
-      '<h1>PLAN ARCHITECTURE &amp; PLAN DE CONSTRUCTION — ' + esc(proj.name) + '</h1>' +
-      '<p style="font-size:12px;color:#475569">Projet : <strong>' + esc(proj.name) + '</strong> · Catégorie : ' + esc(proj.type || 'Bâtiment') + ' · Localisation : ' + esc(proj.location || 'N/A') + ' · Budget : <strong>' + fmtGNF(proj.budget || 0) + '</strong></p>' +
-      '<h2>1. Plan Architectural Complet (Début à Fin)</h2>' +
-      (imgUrl ? '<img src="' + imgUrl + '" alt="Plan architectural complet">' : '<p>Aperçu du plan indisponible</p>') +
-      '<h2>2. Détail des Pièces &amp; Compartiments (' + rooms.length + ')</h2>' +
-      '<table><thead><tr><th>#</th><th>Pièce / Compartiment</th><th>Rôle &amp; Description</th></tr></thead><tbody>' +
-      rooms.map((r, i) => '<tr><td>' + (i + 1) + '</td><td><strong>' + esc(r.name) + '</strong></td><td>' + esc(r.desc) + '</td></tr>').join('') +
-      '</tbody></table>' +
-      '<h2>3. Plan de Construction &amp; Tâches (' + tasks.length + ')</h2>' +
+      '<h1>DOSSIER D\'ARCHITECTURE &amp; PLAN DE CONSTRUCTION — ' + esc(proj.name) + '</h1>' +
+      '<p style="font-size:12px;color:#334155">Projet : <strong>' + esc(proj.name) + '</strong> · Typologie : ' + esc(proj.type || 'Bâtiment') + ' · Niveaux : <strong>' + flCount + '</strong> · Lieu : ' + esc(proj.location || 'N/A') + ' · Budget : <strong>' + fmtGNF(proj.budget || 0) + '</strong></p>' +
+      levelsHtml +
+      '<div style="page-break-inside:avoid">' +
+      '<h2>Plan de Construction Complet &amp; Tâches (' + tasks.length + ')</h2>' +
       '<table><thead><tr><th>#</th><th>Tâche</th><th>Phase</th><th>Avancement</th><th style="text-align:right">Coût</th></tr></thead><tbody>' +
       (tasks.length
         ? tasks.map((t, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(t.name) + '</td><td>' + esc(t.stage || 'exécution') + '</td><td>' + (Number(t.progress) || 0) + '%</td><td style="text-align:right">' + fmtGNF(t.cost || 0) + '</td></tr>').join('')
         : '<tr><td colspan="5">Aucune tâche enregistrée</td></tr>') +
-      '</tbody></table>' +
+      '</tbody></table></div>' +
       '</body></html>'
     );
     win.document.close();
-    setTimeout(() => { try { win.print(); } catch (e) {} }, 250);
+    setTimeout(() => { try { win.print(); } catch (e) {} }, 300);
   }
 
   function openArchitectureAndPlanModal(tab = 'plan') {
@@ -4110,22 +4445,25 @@
       '<div class="space-y-3">' +
         '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">' +
           '<div class="flex gap-2">' +
-            '<button type="button" id="btnTabPlan" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'plan' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Plan Architecture Complet</button>' +
+            '<button type="button" id="btnTabPlan" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'plan' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Plan Architecture Détaillé</button>' +
             '<button type="button" id="btnTabTasks" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'tasks' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Tâches du Plan (' + tasks.length + ')</button>' +
           '</div>' +
-          '<button type="button" id="btnPdfPlanExport" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">Générer PDF</button>' +
+          '<button type="button" id="btnPdfPlanExport" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">Générer Dossier PDF</button>' +
         '</div>' +
         '<div id="secPlan" class="' + (tab === 'plan' ? '' : 'hidden') + ' space-y-2">' +
           '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
-            '<span class="font-bold text-slate-700">Pièces &amp; Compartiments (' + rooms.length + ')</span>' +
-            '<select id="selFloorPlan" class="border border-slate-300 rounded px-2 py-1 text-xs">' +
-              Array.from({ length: maxFl }, (_, f) => '<option value="' + (f + 1) + '">Niveau R+' + f + '</option>').join('') +
+            '<span class="font-bold text-slate-700">Distribution Jour / Nuit / Services (<span id="lblRoomCount">' + rooms.length + '</span> pièces par niveau)</span>' +
+            '<select id="selFloorPlan" class="border border-slate-300 rounded px-2.5 py-1 text-xs font-bold">' +
+              Array.from({ length: maxFl }, (_, f) => '<option value="' + (f + 1) + '">Niveau R+' + f + (f === 0 ? ' (Rez-de-chaussée)' : ' (Étage ' + f + ')') + '</option>').join('') +
             '</select>' +
           '</div>' +
-          '<canvas id="fullBlueprintCanvas" class="w-full h-[390px] rounded-xl border border-slate-300 bg-slate-50"></canvas>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-xs">' +
-            rooms.map((rm, idx) =>
-              '<div class="p-2 rounded-lg border border-slate-200 bg-white"><span class="font-bold text-slate-900">' + (idx + 1) + '. ' + esc(rm.name) + '</span> <span class="text-slate-500">— ' + esc(rm.desc) + '</span></div>'
+          '<canvas id="fullBlueprintCanvas" class="w-full h-[500px] rounded-xl border border-slate-300 bg-slate-50"></canvas>' +
+          '<div id="roomsLegendGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-xs">' +
+            rooms.map((rm) =>
+              '<div class="p-2 rounded-lg border border-slate-200 bg-white flex justify-between items-center gap-2">' +
+                '<div><span class="font-bold text-indigo-700">' + esc(rm.code) + '</span> <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">' + esc(rm.zoneGroup || '') + '</span> <span class="font-bold text-slate-900">' + esc(rm.name) + '</span> <span class="text-slate-500">— ' + esc(rm.desc) + '</span></div>' +
+                '<span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-slate-800 whitespace-nowrap">' + rm.areaM2.toFixed(1) + ' m²</span>' +
+              '</div>'
             ).join('') +
           '</div>' +
         '</div>' +
@@ -4134,7 +4472,7 @@
             '<button type="button" id="btnResetModelTasks" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 hover:bg-slate-200">Régénérer plan du modèle</button>' +
             '<button type="button" id="btnNewTaskPlan" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">+ Ajouter une tâche</button>' +
           '</div>' +
-          '<div class="max-h-[340px] overflow-y-auto border border-slate-200 rounded-xl p-2 bg-white">' +
+          '<div class="max-h-[360px] overflow-y-auto border border-slate-200 rounded-xl p-2 bg-white">' +
             '<table class="w-full text-left border-collapse text-xs">' +
               '<thead><tr class="border-b"><th class="py-1.5">Tâche</th><th class="py-1.5">Phase</th><th class="py-1.5">%</th><th class="py-1.5 text-right">Coût</th><th class="py-1.5 text-right">Actions</th></tr></thead>' +
               '<tbody>' +
@@ -4156,12 +4494,28 @@
         '</div>' +
       '</div>';
 
-    showModal('Plan Architecture &amp; Plan de Construction — ' + proj.name, modalHtml, () => true);
+    showModal('Dossier Architecture & Plan de Construction — ' + proj.name, modalHtml, () => true);
 
     setTimeout(() => {
       const cnv = document.getElementById('fullBlueprintCanvas');
       const fls = document.getElementById('selFloorPlan');
-      const draw = () => renderArchitecturalBlueprintCanvas(cnv, proj, { floor: fls ? Number(fls.value) : 1 });
+      const grid = document.getElementById('roomsLegendGrid');
+      const cnt = document.getElementById('lblRoomCount');
+
+      const draw = () => {
+        const curFl = fls ? Number(fls.value) : 1;
+        renderArchitecturalBlueprintCanvas(cnv, proj, { floor: curFl });
+        const curRooms = getArchitecturalRoomsForZone(proj, mainZ, curFl);
+        if (cnt) cnt.textContent = String(curRooms.length);
+        if (grid) {
+          grid.innerHTML = curRooms.map((rm) =>
+            '<div class="p-2 rounded-lg border border-slate-200 bg-white flex justify-between items-center gap-2">' +
+              '<div><span class="font-bold text-indigo-700">' + esc(rm.code) + '</span> <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">' + esc(rm.zoneGroup || '') + '</span> <span class="font-bold text-slate-900">' + esc(rm.name) + '</span> <span class="text-slate-500">— ' + esc(rm.desc) + '</span></div>' +
+              '<span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-slate-800 whitespace-nowrap">' + rm.areaM2.toFixed(1) + ' m²</span>' +
+            '</div>'
+          ).join('');
+        }
+      };
       draw();
       if (fls) fls.onchange = draw;
 
@@ -4175,7 +4529,7 @@
       }
 
       const bPdf = document.getElementById('btnPdfPlanExport');
-      if (bPdf) bPdf.onclick = () => { draw(); exportProjectPlanPDF(proj); };
+      if (bPdf) bPdf.onclick = () => { exportProjectPlanPDF(proj); };
 
       const bReset = document.getElementById('btnResetModelTasks');
       if (bReset) bReset.onclick = () => {
