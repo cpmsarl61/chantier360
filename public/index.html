@@ -3842,6 +3842,30 @@
   
   
   // --- MODULE PLAN MODELE, ARCHITECTURE COMPLETE & EXPORT PDF ---
+  const ARCH_DELIVERY_STAGES = [
+    { key: 'terrassement', pct: 15, code: 'ÉTAPE 1', label: 'Implantation & Terrassement', desc: 'Piquetage géomètre, décapage, nivellement et fouilles' },
+    { key: 'fondations', pct: 30, code: 'ÉTAPE 2', label: 'Fondations & Dallage', desc: 'Béton de propreté, semelles, longrines et dallage bas' },
+    { key: 'gros_oeuvre', pct: 55, code: 'ÉTAPE 3', label: 'Gros Œuvre & Structure', desc: 'Poteaux BA, poutres, murs porteurs, escaliers et dalles' },
+    { key: 'toiture', pct: 70, code: 'ÉTAPE 4', label: 'Toiture & Hors d\'Eau', desc: 'Charpente, couverture, étanchéité et évacuation EP' },
+    { key: 'second_oeuvre', pct: 88, code: 'ÉTAPE 5', label: 'Cloisons, Pièces & Réseaux', desc: 'Distribution des compartiments, menuiseries, plomberie et électricité' },
+    { key: 'livraison', pct: 100, code: 'ÉTAPE 6', label: 'Finitions & Livraison', desc: 'Revêtements, peinture, équipements complets, OPR et remise des clés' }
+  ];
+
+  function computeProjectEvolutionPct(proj) {
+    const tasks = Array.isArray(proj && proj.tasks) ? proj.tasks : [];
+    if (!tasks.length) return 100;
+    const sum = tasks.reduce((acc, t) => acc + Math.max(0, Math.min(100, Number(t.progress) || 0)), 0);
+    return Math.round(sum / tasks.length);
+  }
+
+  function getStageInfoForPct(pct) {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    for (let i = 0; i < ARCH_DELIVERY_STAGES.length; i++) {
+      if (p <= ARCH_DELIVERY_STAGES[i].pct) return { index: i, stage: ARCH_DELIVERY_STAGES[i], pct: p };
+    }
+    return { index: ARCH_DELIVERY_STAGES.length - 1, stage: ARCH_DELIVERY_STAGES[ARCH_DELIVERY_STAGES.length - 1], pct: p };
+  }
+
   function buildModelConstructionPlan(proj, zone, budgetTotal) {
     const bgt = Number(budgetTotal || (proj && proj.budget) || 350000000);
     const fl = Math.max(1, Number((zone && zone.floors) || (proj && proj.floors) || 1));
@@ -3854,12 +3878,12 @@
     const roomNames = layout.rooms.map(r => r.name);
 
     const phases = [
-      { stage: 'terrassement', name: '[' + modelLabel + '] 01. Implantation topographique, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.09 },
-      { stage: 'fondations', name: '[' + modelLabel + '] 02. Fouilles, béton de propreté, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.17 },
-      { stage: 'gros_oeuvre', name: '[' + modelLabel + '] 03. Structure BA : poteaux, poutres, escaliers & dalles (' + fl + ' niv. · ' + style.replace(/_/g, ' ') + ')', pct: 0.28 },
-      { stage: 'toiture', name: '[' + modelLabel + '] 04. Charpente, couverture (' + roof.replace(/_/g, ' ') + '), zinguerie & étanchéité', pct: 0.14 },
-      { stage: 'second_oeuvre', name: '[' + modelLabel + '] 05. Maçonnerie de cloisons & compartiments (' + roomNames.join(', ') + ')', pct: 0.15 },
-      { stage: 'second_oeuvre', name: '[' + modelLabel + '] 06. Plomberie sanitaire, électricité CFO/CFA, menuiseries, carrelage & peinture', pct: 0.17 }
+      { stage: 'terrassement', name: '[' + modelLabel + '] Étape 1 — Implantation géomètre, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.09 },
+      { stage: 'fondations', name: '[' + modelLabel + '] Étape 2 — Fouilles, béton de propreté, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.16 },
+      { stage: 'gros_oeuvre', name: '[' + modelLabel + '] Étape 3 — Structure BA : poteaux, poutres, escaliers & planchers (' + fl + ' niv. · ' + style.replace(/_/g, ' ') + ')', pct: 0.27 },
+      { stage: 'toiture', name: '[' + modelLabel + '] Étape 4 — Charpente, couverture (' + roof.replace(/_/g, ' ') + '), zinguerie & hors d\'eau', pct: 0.14 },
+      { stage: 'second_oeuvre', name: '[' + modelLabel + '] Étape 5 — Cloisons, compartiments (' + roomNames.join(', ') + ') & réseaux MEP', pct: 0.18 },
+      { stage: 'second_oeuvre', name: '[' + modelLabel + '] Étape 6 — Finitions, menuiseries, équipements, contrôle OPR & livraison', pct: 0.16 }
     ];
 
     const zId = (zone && zone.id) || null;
@@ -4039,29 +4063,29 @@
     ctx.restore();
   }
 
-  function drawStructuralAxes(ctx, mLeft, mTop, mPxW, mPxD) {
+  function drawStructuralAxes(ctx, mLeft, mTop, mPxW, mPxD, showPillars = true) {
     ctx.save();
     const xCols = [0, 0.33, 0.66, 1.0];
     const yRows = [0, 0.35, 0.70, 1.0];
     const colLabels = ['1', '2', '3', '4'];
     const rowLabels = ['A', 'B', 'C', 'D'];
 
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.38)';
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 0.9;
 
     xCols.forEach((rx, idx) => {
       const x = mLeft + rx * mPxW;
-      ctx.beginPath(); ctx.moveTo(x, mTop - 32); ctx.lineTo(x, mTop + mPxD + 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, mTop - 30); ctx.lineTo(x, mTop + mPxD + 24); ctx.stroke();
       ctx.save();
       ctx.setLineDash([]);
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(x, mTop - 40, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, mTop - 38, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 9px sans-serif';
-      ctx.fillText(colLabels[idx], x - 2.5, mTop - 37);
+      ctx.fillText(colLabels[idx], x - 2.5, mTop - 35);
       ctx.restore();
     });
 
@@ -4080,24 +4104,26 @@
       ctx.restore();
     });
 
-    // Poteaux BA aux intersections principales
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#0f172a';
-    xCols.forEach((rx) => {
-      yRows.forEach((ry) => {
-        ctx.fillRect(mLeft + rx * mPxW - 3, mTop + ry * mPxD - 3, 6, 6);
+    if (showPillars) {
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#0f172a';
+      xCols.forEach((rx) => {
+        yRows.forEach((ry) => {
+          ctx.fillRect(mLeft + rx * mPxW - 3.5, mTop + ry * mPxD - 3.5, 7, 7);
+        });
       });
-    });
+    }
     ctx.restore();
   }
 
-  function drawRoomArchitecturalSymbols(ctx, rm, rx, ry, rw, rd) {
+  function drawRoomArchitecturalSymbols(ctx, rm, rx, ry, rw, rd, evolutionPct = 100) {
     ctx.save();
     ctx.strokeStyle = '#64748b';
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
     ctx.lineWidth = 1.1;
 
-    if (rm.kind === 'stairs') {
+    // L'escalier structurel apparaît dès le Gros Œuvre (>= 35%)
+    if (rm.kind === 'stairs' && evolutionPct >= 35) {
       const pad = 8;
       const sx = rx + pad, sy = ry + pad, sw = Math.max(24, rw - pad * 2), sh = Math.max(28, rd - pad * 2);
       ctx.strokeRect(sx, sy, sw, sh);
@@ -4115,65 +4141,74 @@
       ctx.moveTo(sx + sw / 2, sy + 7);
       ctx.lineTo(sx + sw / 2 + 5, sy + 13);
       ctx.stroke();
-    } else if (rm.kind === 'bedroom') {
-      const bw = Math.min(rw * 0.44, 52);
-      const bh = Math.min(rd * 0.40, 40);
-      const bx = rx + rw - bw - 10;
-      const by = ry + (rd - bh) / 2 + 12;
-      ctx.strokeRect(bx, by, bw, bh);
-      ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeRect(bx + bw - 11, by + 3, 8, bh / 2 - 5);
-      ctx.strokeRect(bx + bw - 11, by + bh / 2 + 2, 8, bh / 2 - 5);
-      ctx.strokeRect(rx + 8, ry + rd - 15, Math.min(rw * 0.44, 46), 8);
-    } else if (rm.kind === 'living') {
-      const sw = Math.min(rw * 0.46, 62);
-      const sh = Math.min(rd * 0.34, 38);
-      const sx = rx + 12;
-      const sy = ry + rd - sh - 12;
-      ctx.strokeRect(sx, sy + sh - 12, sw, 12);
-      ctx.strokeRect(sx, sy, 12, sh);
-      ctx.strokeRect(sx + 18, sy + 5, Math.max(16, sw - 26), Math.max(12, sh - 20));
-    } else if (rm.kind === 'dining') {
-      const tw = Math.min(rw * 0.42, 48);
-      const th = Math.min(rd * 0.34, 26);
-      const tx = rx + (rw - tw) / 2;
-      const ty = ry + rd - th - 14;
-      ctx.strokeRect(tx, ty, tw, th);
-      ctx.fillRect(tx, ty, tw, th);
-    } else if (rm.kind === 'kitchen') {
-      ctx.strokeRect(rx + 5, ry + 5, rw - 10, 11);
-      ctx.strokeRect(rx + 5, ry + 16, 11, Math.min(rd - 24, 38));
-      if (rw > 64 && rd > 54) {
-        ctx.strokeRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
-        ctx.fillRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
-      }
-    } else if (rm.kind === 'bath') {
-      ctx.strokeRect(rx + 6, ry + rd - 24, Math.min(28, rw * 0.35), 18);
-      ctx.beginPath(); ctx.arc(rx + rw - 14, ry + rd - 14, 5, 0, Math.PI * 2); ctx.stroke();
-    } else if (rm.kind === 'garage') {
-      const vw = Math.min(rw * 0.54, 44);
-      const vh = Math.min(rd * 0.54, 72);
-      const vx = rx + (rw - vw) / 2;
-      const vy = ry + rd - vh - 10;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(vx, vy, vw, vh);
-      ctx.setLineDash([]);
-    } else if (rm.kind === 'porch') {
-      ctx.setLineDash([3, 3]);
-      ctx.strokeRect(rx + 5, ry + 5, rw - 10, rd - 10);
-      ctx.setLineDash([]);
     }
 
-    // Symbole porte battante (arc 90°)
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 1.3;
-    const doorR = Math.min(13, rw * 0.16, rd * 0.16);
-    if (doorR >= 6) {
-      ctx.beginPath();
-      ctx.moveTo(rx + 8, ry + rd);
-      ctx.lineTo(rx + 8, ry + rd - doorR);
-      ctx.arc(rx + 8, ry + rd, doorR, -Math.PI / 2, 0);
-      ctx.stroke();
+    // Les portes battantes apparaissent au Second Œuvre (>= 72%)
+    if (evolutionPct >= 72) {
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.3;
+      const doorR = Math.min(13, rw * 0.16, rd * 0.16);
+      if (doorR >= 6) {
+        ctx.beginPath();
+        ctx.moveTo(rx + 8, ry + rd);
+        ctx.lineTo(rx + 8, ry + rd - doorR);
+        ctx.arc(rx + 8, ry + rd, doorR, -Math.PI / 2, 0);
+        ctx.stroke();
+      }
+    }
+
+    // Le mobilier et les équipements complets apparaissent à la phase Finitions / Livraison (>= 88%)
+    if (evolutionPct >= 88) {
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.1;
+      if (rm.kind === 'bedroom') {
+        const bw = Math.min(rw * 0.44, 52);
+        const bh = Math.min(rd * 0.40, 40);
+        const bx = rx + rw - bw - 10;
+        const by = ry + (rd - bh) / 2 + 12;
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeRect(bx + bw - 11, by + 3, 8, bh / 2 - 5);
+        ctx.strokeRect(bx + bw - 11, by + bh / 2 + 2, 8, bh / 2 - 5);
+        ctx.strokeRect(rx + 8, ry + rd - 15, Math.min(rw * 0.44, 46), 8);
+      } else if (rm.kind === 'living') {
+        const sw = Math.min(rw * 0.46, 62);
+        const sh = Math.min(rd * 0.34, 38);
+        const sx = rx + 12;
+        const sy = ry + rd - sh - 12;
+        ctx.strokeRect(sx, sy + sh - 12, sw, 12);
+        ctx.strokeRect(sx, sy, 12, sh);
+        ctx.strokeRect(sx + 18, sy + 5, Math.max(16, sw - 26), Math.max(12, sh - 20));
+      } else if (rm.kind === 'dining') {
+        const tw = Math.min(rw * 0.42, 48);
+        const th = Math.min(rd * 0.34, 26);
+        const tx = rx + (rw - tw) / 2;
+        const ty = ry + rd - th - 14;
+        ctx.strokeRect(tx, ty, tw, th);
+        ctx.fillRect(tx, ty, tw, th);
+      } else if (rm.kind === 'kitchen') {
+        ctx.strokeRect(rx + 5, ry + 5, rw - 10, 11);
+        ctx.strokeRect(rx + 5, ry + 16, 11, Math.min(rd - 24, 38));
+        if (rw > 64 && rd > 54) {
+          ctx.strokeRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
+          ctx.fillRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
+        }
+      } else if (rm.kind === 'bath') {
+        ctx.strokeRect(rx + 6, ry + rd - 24, Math.min(28, rw * 0.35), 18);
+        ctx.beginPath(); ctx.arc(rx + rw - 14, ry + rd - 14, 5, 0, Math.PI * 2); ctx.stroke();
+      } else if (rm.kind === 'garage') {
+        const vw = Math.min(rw * 0.54, 44);
+        const vh = Math.min(rd * 0.54, 72);
+        const vx = rx + (rw - vw) / 2;
+        const vy = ry + rd - vh - 10;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(vx, vy, vw, vh);
+        ctx.setLineDash([]);
+      } else if (rm.kind === 'porch') {
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(rx + 5, ry + 5, rw - 10, rd - 10);
+        ctx.setLineDash([]);
+      }
     }
     ctx.restore();
   }
@@ -4183,9 +4218,12 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const zoom = Math.max(1, Number(opts.zoom || 1));
-    const baseW = 1120;
-    const baseH = 660;
+    const zoom = Math.max(0.75, Number(opts.zoom || 1));
+    const evolutionPct = opts.evolutionPct !== undefined ? Math.max(0, Math.min(100, Number(opts.evolutionPct))) : 100;
+    const stageInfo = getStageInfoForPct(evolutionPct);
+
+    const baseW = 1140;
+    const baseH = 720;
     const cssW = Math.round(baseW * zoom);
     const cssH = Math.round(baseH * zoom);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -4200,13 +4238,13 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, baseW, baseH);
 
-    // Grille millimétrée légère
+    // Grille millimétrée
     ctx.strokeStyle = '#f1f5f9';
     ctx.lineWidth = 0.8;
     for (let gx = 16; gx < baseW - 16; gx += 16) {
-      ctx.beginPath(); ctx.moveTo(gx, 16); ctx.lineTo(gx, baseH - 96); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx, 16); ctx.lineTo(gx, baseH - 148); ctx.stroke();
     }
-    for (let gy = 16; gy < baseH - 96; gy += 16) {
+    for (let gy = 16; gy < baseH - 148; gy += 16) {
       ctx.beginPath(); ctx.moveTo(16, gy); ctx.lineTo(baseW - 16, gy); ctx.stroke();
     }
 
@@ -4232,29 +4270,29 @@
     const bW = layout.bW;
     const bD = layout.bD;
 
-    const availW = baseW - 230;
-    const availH = baseH - 235;
+    const availW = baseW - 240;
+    const availH = baseH - 285;
     const scale = Math.min(availW / (bW + 3), availH / (bD + 3));
     const mPxW = bW * scale;
     const mPxD = bD * scale;
-    const mLeft = 115 + (availW - mPxW) / 2;
+    const mLeft = 120 + (availW - mPxW) / 2;
     const mTop = 94 + (availH - mPxD) / 2;
 
-    // En-tête technique haute lisibilité
+    // En-tête technique
     const modelName = (mainZ && mainZ.modelLabel) || proj.archModelLabel || proj.name || 'CHANTIER';
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 14px sans-serif';
     ctx.fillText(
-      'PLAN ARCHITECTURAL D\'EXÉCUTION (DCE) — ' + String(modelName).toUpperCase() + ' | NIVEAU R+' + (activeFloor - 1) + ' / ' + flCount,
+      'PLAN ARCHITECTURAL ÉVOLUTIF (DCE → LIVRAISON) — ' + String(modelName).toUpperCase() + ' | NIVEAU R+' + (activeFloor - 1) + ' / ' + flCount,
       22,
-      32
+      31
     );
     ctx.fillStyle = '#334155';
     ctx.font = '11px sans-serif';
     ctx.fillText(
-      'Échelle graphique ~ 1:' + Math.max(20, Math.round(1000 / scale)) + ' · Emprise : ' + bW.toFixed(2) + ' m × ' + bD.toFixed(2) + ' m (' + (bW * bD).toFixed(1) + ' m² / niv.) · ' + layout.rooms.length + ' compartiments détaillés',
+      'Phase active : ' + stageInfo.stage.code + ' (' + stageInfo.stage.label + ' — ' + evolutionPct + '%) · Emprise : ' + bW.toFixed(2) + ' m × ' + bD.toFixed(2) + ' m (' + (bW * bD).toFixed(1) + ' m²/niv.)',
       22,
-      48
+      47
     );
 
     // Rose des vents (Nord)
@@ -4269,10 +4307,10 @@
     ctx.fillText('N', nx - 3.5, ny - 16);
     ctx.restore();
 
-    // Trame structurelle (Axes 1..4 et A..D + Poteaux BA)
-    drawStructuralAxes(ctx, mLeft, mTop, mPxW, mPxD);
+    // Trame structurelle (poteaux apparaissent dès Étape 2 Fondations >= 20%)
+    drawStructuralAxes(ctx, mLeft, mTop, mPxW, mPxD, evolutionPct >= 20);
 
-    // Ligne de coupe architecturale A — A'
+    // Ligne de coupe A — A'
     ctx.save();
     ctx.strokeStyle = '#dc2626';
     ctx.setLineDash([8, 4, 2, 4]);
@@ -4289,9 +4327,19 @@
     ctx.fillText('A\'', mLeft + mPxW + 31, cutY + 4);
     ctx.restore();
 
-    // Dallage intérieur
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(mLeft, mTop, mPxW, mPxD);
+    // Fond emprise selon l'étape
+    if (evolutionPct < 20) {
+      // Étape 1 : Terrassement & Fouilles (emprise terre/implantation en pointillés)
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(mLeft, mTop, mPxW, mPxD);
+    } else if (evolutionPct < 35) {
+      // Étape 2 : Fondations & Dallage béton
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(mLeft, mTop, mPxW, mPxD);
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(mLeft, mTop, mPxW, mPxD);
+    }
 
     const kindColors = {
       porch: '#fefce8',
@@ -4313,29 +4361,41 @@
       const rw = rm.w * mPxW;
       const rd = rm.h * mPxD;
 
-      ctx.fillStyle = kindColors[rm.kind] || '#f8fafc';
-      ctx.fillRect(rx, ry, rw, rd);
+      if (evolutionPct >= 55) {
+        ctx.fillStyle = kindColors[rm.kind] || '#f8fafc';
+        ctx.fillRect(rx, ry, rw, rd);
+      }
 
-      drawRoomArchitecturalSymbols(ctx, rm, rx, ry, rw, rd);
+      drawRoomArchitecturalSymbols(ctx, rm, rx, ry, rw, rd, evolutionPct);
 
-      // Cloisons intérieures
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 2;
+      // Tracé des cloisons selon l'étape (pointillé en implantation/fondations, trait plein dès cloisonnement)
+      ctx.save();
+      if (evolutionPct < 55) {
+        ctx.strokeStyle = '#94a3b8';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+      } else {
+        ctx.strokeStyle = '#1e293b';
+        ctx.setLineDash([]);
+        ctx.lineWidth = 2;
+      }
       ctx.strokeRect(rx, ry, rw, rd);
+      ctx.restore();
 
-      // Étiquette haute lisibilité (Code + Nom complet + Dimensions + Surface) sur fond blanc contrasté
+      // Étiquette pièce toujours lisible (indique "Projeté" avant cloisonnement, "Réalisé" après)
+      const statusTag = evolutionPct < 55 ? ' [Implantation]' : (evolutionPct < 100 ? ' [En cours]' : ' [Livré]');
       const titleTxt = rm.code + ' · ' + rm.name;
-      const subTxt = rm.dimW.toFixed(1) + 'm × ' + rm.dimD.toFixed(1) + 'm · ' + rm.areaM2.toFixed(1) + ' m² (' + (rm.zoneGroup || '') + ')';
-      ctx.font = 'bold 10.5px sans-serif';
+      const subTxt = rm.dimW.toFixed(1) + 'm × ' + rm.dimD.toFixed(1) + 'm · ' + rm.areaM2.toFixed(1) + ' m²' + statusTag;
+      ctx.font = 'bold 10px sans-serif';
       const w1 = ctx.measureText(titleTxt).width;
-      ctx.font = '9.5px sans-serif';
+      ctx.font = '9px sans-serif';
       const w2 = ctx.measureText(subTxt).width;
       const boxW = Math.min(rw - 8, Math.max(w1, w2) + 10);
       const boxH = 29;
       const bx = rx + 5;
       const by = ry + 5;
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.93)';
       ctx.fillRect(bx, by, boxW, boxH);
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 0.8;
@@ -4345,30 +4405,61 @@
       ctx.font = 'bold 10px sans-serif';
       ctx.fillText(titleTxt, bx + 5, by + 12, Math.max(20, boxW - 8));
 
-      ctx.fillStyle = '#0369a1';
+      ctx.fillStyle = evolutionPct === 100 ? '#15803d' : '#0369a1';
       ctx.font = 'bold 9px sans-serif';
       ctx.fillText(subTxt, bx + 5, by + 24, Math.max(20, boxW - 8));
     });
 
-    // Murs porteurs périphériques épais (double paroi béton armé)
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(mLeft, mTop, mPxW, mPxD);
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(mLeft + 3.5, mTop + 3.5, mPxW - 7, mPxD - 7);
+    // Enveloppe extérieure (trait pointillé en terrassement, fondations en étape 2, murs porteurs épais dès étape 3)
+    ctx.save();
+    if (evolutionPct < 20) {
+      ctx.strokeStyle = '#d97706';
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(mLeft, mTop, mPxW, mPxD);
+    } else if (evolutionPct < 35) {
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(mLeft, mTop, mPxW, mPxD);
+    } else {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(mLeft, mTop, mPxW, mPxD);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mLeft + 3.5, mTop + 3.5, mPxW - 7, mPxD - 7);
+    }
+    ctx.restore();
 
-    // Baies vitrées et fenêtres sur façades
-    ctx.fillStyle = '#bae6fd';
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 1.4;
-    [0.18, 0.5, 0.82].forEach((ratio) => {
-      const wx = mLeft + mPxW * ratio - 15;
-      ctx.fillRect(wx, mTop - 2.5, 30, 5);
-      ctx.strokeRect(wx, mTop - 2.5, 30, 5);
-      ctx.fillRect(wx, mTop + mPxD - 2.5, 30, 5);
-      ctx.strokeRect(wx, mTop + mPxD - 2.5, 30, 5);
-    });
+    // Baies vitrées & fenêtres posées à partir de l'étape Second Œuvre (>= 72%)
+    if (evolutionPct >= 72) {
+      ctx.fillStyle = '#bae6fd';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.4;
+      [0.18, 0.5, 0.82].forEach((ratio) => {
+        const wx = mLeft + mPxW * ratio - 15;
+        ctx.fillRect(wx, mTop - 2.5, 30, 5);
+        ctx.strokeRect(wx, mTop - 2.5, 30, 5);
+        ctx.fillRect(wx, mTop + mPxD - 2.5, 30, 5);
+        ctx.strokeRect(wx, mTop + mPxD - 2.5, 30, 5);
+      });
+    }
+
+    // Tampon officiel de livraison à 100%
+    if (evolutionPct === 100) {
+      ctx.save();
+      ctx.translate(mLeft + mPxW - 115, mTop + mPxD - 34);
+      ctx.rotate(-0.06);
+      ctx.fillStyle = 'rgba(22, 163, 74, 0.12)';
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 2;
+      ctx.fillRect(0, 0, 195, 26);
+      ctx.strokeRect(0, 0, 195, 26);
+      ctx.fillStyle = '#15803d';
+      ctx.font = 'bold 10.5px sans-serif';
+      ctx.fillText('✓ LIVRAISON CLÉ EN MAIN (100%)', 10, 17);
+      ctx.restore();
+    }
 
     // Cotations extérieures
     drawDimensionLine(ctx, mLeft, mTop, mLeft + mPxW, mTop, 'Longueur Façade : ' + bW.toFixed(2) + ' m', -18);
@@ -4376,20 +4467,55 @@
     drawDimensionLine(ctx, mLeft, mTop, mLeft, mTop + mPxD, 'Profondeur : ' + bD.toFixed(2) + ' m', -20);
     drawDimensionLine(ctx, mLeft + mPxW, mTop, mLeft + mPxW, mTop + mPxD, bD.toFixed(2) + ' m', 20);
 
-    // Cartouche professionnel en pied de planche
-    const cartY = baseH - 88;
+    // FRISE CHRONOLOGIQUE DES 6 ÉTAPES D'ÉVOLUTION JUSQU'À LA LIVRAISON
+    const tlY = baseH - 140;
+    const tlW = baseW - 32;
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(16, cartY, baseW - 32, 70);
+    ctx.fillRect(16, tlY, tlW, 48);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(16, tlY, tlW, 48);
+
+    const stepW = tlW / ARCH_DELIVERY_STAGES.length;
+    ARCH_DELIVERY_STAGES.forEach((st, idx) => {
+      const sx = 16 + idx * stepW;
+      const isDone = evolutionPct >= st.pct;
+      const isCurrent = idx === stageInfo.index;
+
+      ctx.fillStyle = isDone ? '#dcfce7' : (isCurrent ? '#e0f2fe' : '#f1f5f9');
+      ctx.fillRect(sx + 2, tlY + 2, stepW - 4, 44);
+      if (idx > 0) {
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.moveTo(sx, tlY); ctx.lineTo(sx, tlY + 48); ctx.stroke();
+      }
+
+      ctx.fillStyle = isDone ? '#15803d' : (isCurrent ? '#0369a1' : '#475569');
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.fillText((isDone ? '✓ ' : (isCurrent ? '▶ ' : '')) + st.code + ' (' + st.pct + '%)', sx + 7, tlY + 16);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(st.label, sx + 7, tlY + 29, stepW - 12);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '8px sans-serif';
+      ctx.fillText(st.desc, sx + 7, tlY + 41, stepW - 12);
+    });
+
+    // Cartouche professionnel en pied de planche
+    const cartY = baseH - 86;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(16, cartY, baseW - 32, 68);
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.3;
-    ctx.strokeRect(16, cartY, baseW - 32, 70);
+    ctx.strokeRect(16, cartY, baseW - 32, 68);
 
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(16, cartY, baseW - 32, 18);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 9.5px sans-serif';
     ctx.fillText(
-      'LÉGENDE DAO :  [ ══ ] Mur porteur BA   [ ▪ ] Poteau BA   [ ── ] Cloison   [ ◠ ] Porte battante 90°   [ ▭ ] Baie / Fenêtre vitrée   [ ≡↑ ] Escalier   [ A—A\' ] Coupe',
+      'LÉGENDE DAO :  [ ══ ] Mur porteur BA   [ ▪ ] Poteau BA   [ ── ] Cloison   [ ◠ ] Porte 90°   [ ▭ ] Baie vitrée   [ ≡↑ ] Escalier   [ A—A\' ] Coupe',
       24,
       cartY + 12
     );
@@ -4399,8 +4525,8 @@
     const col2 = 16 + (baseW - 32) * 0.75;
     ctx.beginPath();
     ctx.moveTo(16, bodyY); ctx.lineTo(baseW - 16, bodyY);
-    ctx.moveTo(col1, bodyY); ctx.lineTo(col1, cartY + 70);
-    ctx.moveTo(col2, bodyY); ctx.lineTo(col2, cartY + 70);
+    ctx.moveTo(col1, bodyY); ctx.lineTo(col1, cartY + 68);
+    ctx.moveTo(col2, bodyY); ctx.lineTo(col2, cartY + 68);
     ctx.stroke();
 
     const totalArea = (bW * bD * flCount).toFixed(1);
@@ -4408,29 +4534,29 @@
 
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 10.5px sans-serif';
-    ctx.fillText('PROJET : ' + String(proj.name || '').slice(0, 42), 24, bodyY + 17);
+    ctx.fillText('PROJET : ' + String(proj.name || '').slice(0, 42), 24, bodyY + 16);
     ctx.font = '10px sans-serif';
     ctx.fillStyle = '#334155';
-    ctx.fillText('Modèle architectural : ' + String(modelName).slice(0, 42) + ' · ' + flCount + ' niveau(x)', 24, bodyY + 32);
-    ctx.fillText('Surface totale cumulée : ' + totalArea + ' m² (' + layout.rooms.length + ' compartiments/niv.)', 24, bodyY + 46);
+    ctx.fillText('Modèle : ' + String(modelName).slice(0, 42) + ' · ' + flCount + ' niveau(x)', 24, bodyY + 30);
+    ctx.fillText('Surface totale : ' + totalArea + ' m² (' + layout.rooms.length + ' pièces/niv.)', 24, bodyY + 44);
 
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 10.5px sans-serif';
-    ctx.fillText('DOSSIER : EXÉCUTION (DCE)', col1 + 10, bodyY + 17);
+    ctx.fillText('ÉVOLUTION CHANTIER : ' + evolutionPct + '%', col1 + 10, bodyY + 16);
     ctx.font = '10px sans-serif';
     ctx.fillStyle = '#334155';
-    ctx.fillText('Niveau affiché : R+' + (activeFloor - 1) + ' / R+' + (flCount - 1), col1 + 10, bodyY + 32);
-    ctx.fillText('Tâches du plan : ' + tCount, col1 + 10, bodyY + 46);
+    ctx.fillText('Niveau : R+' + (activeFloor - 1) + ' / R+' + (flCount - 1) + ' · ' + stageInfo.stage.code, col1 + 10, bodyY + 30);
+    ctx.fillText('Tâches du plan : ' + tCount, col1 + 10, bodyY + 44);
 
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 10.5px sans-serif';
-    ctx.fillText('BUDGET ESTIMÉ', col2 + 10, bodyY + 17);
+    ctx.fillText('BUDGET ESTIMÉ', col2 + 10, bodyY + 16);
     ctx.font = 'bold 11px sans-serif';
     ctx.fillStyle = '#0369a1';
-    ctx.fillText(fmtGNF(proj.budget || 0), col2 + 10, bodyY + 33);
+    ctx.fillText(fmtGNF(proj.budget || 0), col2 + 10, bodyY + 32);
     ctx.font = '9.5px sans-serif';
-    ctx.fillStyle = '#475569';
-    ctx.fillText('CHANTIER360 BIM EXPERT', col2 + 10, bodyY + 46);
+    ctx.fillStyle = '#15803d';
+    ctx.fillText(evolutionPct === 100 ? 'STATUT : PRÊT À LIVRER' : 'STATUT : EN EXÉCUTION', col2 + 10, bodyY + 45);
   }
 
   function exportProjectPlanPDF(proj) {
@@ -4442,13 +4568,19 @@
     const floorImages = [];
     const offCanvas = document.createElement('canvas');
     for (let f = 1; f <= flCount; f++) {
-      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: f, zoom: 1.25 });
+      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: f, zoom: 1.25, evolutionPct: 100 });
       floorImages.push({
         floor: f,
         img: offCanvas.toDataURL('image/png'),
         rooms: getArchitecturalRoomsForZone(proj, mainZ, f)
       });
     }
+
+    // Génération des vignettes d'évolution du chantier (Étape 1 à Étape 6 Livraison)
+    const stageSnapshots = ARCH_DELIVERY_STAGES.map((st) => {
+      renderArchitecturalBlueprintCanvas(offCanvas, proj, { floor: 1, zoom: 0.9, evolutionPct: st.pct });
+      return { ...st, img: offCanvas.toDataURL('image/png') };
+    });
 
     const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
     const win = window.open('', '_blank', 'width=1200,height=850');
@@ -4459,15 +4591,28 @@
 
     const levelsHtml = floorImages.map((fi) =>
       '<div style="page-break-after:always;margin-bottom:18px">' +
-      '<h2>Planche Architecturale — Niveau R+' + (fi.floor - 1) + ' (' + fi.rooms.length + ' pièces &amp; compartiments)</h2>' +
+      '<h2>Planche Architecturale Finale (Livraison 100%) — Niveau R+' + (fi.floor - 1) + ' (' + fi.rooms.length + ' pièces &amp; compartiments)</h2>' +
       '<img src="' + fi.img + '" alt="Plan Niveau R+' + (fi.floor - 1) + '">' +
       '<table><thead><tr><th>Code</th><th>Zone</th><th>Pièce / Compartiment</th><th>Dimensions</th><th>Surface</th><th>Affectation &amp; Équipements</th></tr></thead><tbody>' +
       fi.rooms.map((r) => '<tr><td><strong>' + esc(r.code) + '</strong></td><td>' + esc(r.zoneGroup || '') + '</td><td><strong>' + esc(r.name) + '</strong></td><td>' + r.dimW.toFixed(2) + ' m × ' + r.dimD.toFixed(2) + ' m</td><td><strong>' + r.areaM2.toFixed(1) + ' m²</strong></td><td>' + esc(r.desc) + '</td></tr>').join('') +
       '</tbody></table></div>'
     ).join('');
 
+    const evolutionGridHtml =
+      '<div style="page-break-after:always;margin-bottom:18px">' +
+      '<h2>Évolution Visuelle du Chantier (De l\'Implantation à la Livraison Clé en Main)</h2>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+      stageSnapshots.map((s) =>
+        '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px;background:#f8fafc">' +
+        '<div style="font-size:11.5px;font-weight:700;margin-bottom:4px">' + esc(s.code) + ' (' + s.pct + '%) — ' + esc(s.label) + '</div>' +
+        '<div style="font-size:10px;color:#475569;margin-bottom:6px">' + esc(s.desc) + '</div>' +
+        '<img src="' + s.img + '" style="max-height:220px;margin:0">' +
+        '</div>'
+      ).join('') +
+      '</div></div>';
+
     win.document.write(
-      '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Dossier Architecture Expert PDF - ' + esc(proj.name) + '</title>' +
+      '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Dossier Architecture & Evolution Chantier PDF - ' + esc(proj.name) + '</title>' +
       '<style>' +
       '@page{size:A4 landscape;margin:12mm}' +
       'body{font-family:Arial,sans-serif;color:#0f172a;margin:16px;line-height:1.4}' +
@@ -4480,11 +4625,12 @@
       '@media print{.no-print{display:none}}' +
       '</style></head><body>' +
       '<div class="no-print" style="margin-bottom:12px">' +
-      '<button onclick="window.print()" style="padding:9px 18px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Imprimer / Enregistrer en PDF (Format Paysage Haute Définition)</button>' +
+      '<button onclick="window.print()" style="padding:9px 18px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Imprimer / Enregistrer le Dossier PDF Complet</button>' +
       '</div>' +
-      '<h1>DOSSIER ARCHITECTURAL COMPLET &amp; PLAN DE CONSTRUCTION — ' + esc(proj.name) + '</h1>' +
+      '<h1>DOSSIER ARCHITECTURAL COMPLET &amp; ÉVOLUTION JUSQU\'À LA LIVRAISON — ' + esc(proj.name) + '</h1>' +
       '<p style="font-size:12px;color:#334155">Projet : <strong>' + esc(proj.name) + '</strong> · Typologie : ' + esc(proj.type || 'Bâtiment') + ' · Niveaux : <strong>' + flCount + '</strong> · Lieu : ' + esc(proj.location || 'N/A') + ' · Budget : <strong>' + fmtGNF(proj.budget || 0) + '</strong></p>' +
       levelsHtml +
+      evolutionGridHtml +
       '<div style="page-break-inside:avoid">' +
       '<h2>Plan de Construction Complet &amp; Tâches (' + tasks.length + ')</h2>' +
       '<table><thead><tr><th>#</th><th>Tâche</th><th>Phase</th><th>Avancement</th><th style="text-align:right">Coût</th></tr></thead><tbody>' +
@@ -4495,7 +4641,7 @@
       '</body></html>'
     );
     win.document.close();
-    setTimeout(() => { try { win.print(); } catch (e) {} }, 350);
+    setTimeout(() => { try { win.print(); } catch (e) {} }, 400);
   }
 
   function openArchitectureAndPlanModal(tab = 'plan') {
@@ -4511,17 +4657,30 @@
     const maxFl = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
     const rooms = getArchitecturalRoomsForZone(proj, mainZ, 1);
     const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
+    const initialPct = 100;
 
     const modalHtml =
       '<div class="space-y-3">' +
         '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">' +
           '<div class="flex gap-2">' +
-            '<button type="button" id="btnTabPlan" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'plan' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Plan Architecture Expert</button>' +
+            '<button type="button" id="btnTabPlan" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'plan' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Plan Architecture &amp; Évolution</button>' +
             '<button type="button" id="btnTabTasks" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'tasks' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Tâches du Plan (' + tasks.length + ')</button>' +
           '</div>' +
           '<button type="button" id="btnPdfPlanExport" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">Générer Dossier PDF</button>' +
         '</div>' +
         '<div id="secPlan" class="' + (tab === 'plan' ? '' : 'hidden') + ' space-y-2">' +
+          '<div class="bg-slate-900 text-white p-2.5 rounded-xl space-y-2">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
+              '<span class="font-bold text-emerald-400">Évolution du Chantier jusqu\'à la Livraison : <span id="lblPlanEvolutionPct">100% — Étape 6 : Finitions &amp; Livraison</span></span>' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                ARCH_DELIVERY_STAGES.map((st) =>
+                  '<button type="button" data-stage-pct="' + st.pct + '" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-indigo-600 text-[11px] font-semibold">' + st.code + ' (' + st.pct + '%)</button>'
+                ).join('') +
+                '<button type="button" id="btnPlayPlanEvolution" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold">▶ Simuler 0→100%</button>' +
+              '</div>' +
+            '</div>' +
+            '<input type="range" id="rngPlanEvolution" min="0" max="100" value="' + initialPct + '" class="w-full accent-emerald-400 cursor-pointer">' +
+          '</div>' +
           '<div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-100 p-2 rounded-lg">' +
             '<span class="font-bold text-slate-800">Compartiments &amp; Pièces (<span id="lblRoomCount">' + rooms.length + '</span> par niveau)</span>' +
             '<div class="flex flex-wrap items-center gap-2">' +
@@ -4585,19 +4744,28 @@
         '</div>' +
       '</div>';
 
-    showModal('Dossier Architecture Expert & Plan de Construction — ' + proj.name, modalHtml, () => true);
+    showModal('Dossier Architecture Évolutif & Plan de Construction — ' + proj.name, modalHtml, () => true);
 
     setTimeout(() => {
       const cnv = document.getElementById('fullBlueprintCanvas');
       const fls = document.getElementById('selFloorPlan');
       const zms = document.getElementById('selZoomPlan');
+      const rng = document.getElementById('rngPlanEvolution');
+      const lblEvo = document.getElementById('lblPlanEvolutionPct');
+      const btnPlay = document.getElementById('btnPlayPlanEvolution');
       const tbody = document.getElementById('roomsLegendBody');
       const cnt = document.getElementById('lblRoomCount');
+      let animTimer = null;
 
       const draw = () => {
         const curFl = fls ? Number(fls.value) : 1;
         const curZoom = zms ? Number(zms.value) : 1;
-        renderArchitecturalBlueprintCanvas(cnv, proj, { floor: curFl, zoom: curZoom });
+        const curPct = rng ? Number(rng.value) : 100;
+        const info = getStageInfoForPct(curPct);
+        if (lblEvo) {
+          lblEvo.textContent = curPct + '% — ' + info.stage.code + ' : ' + info.stage.label;
+        }
+        renderArchitecturalBlueprintCanvas(cnv, proj, { floor: curFl, zoom: curZoom, evolutionPct: curPct });
         const curRooms = getArchitecturalRoomsForZone(proj, mainZ, curFl);
         if (cnt) cnt.textContent = String(curRooms.length);
         if (tbody) {
@@ -4613,9 +4781,40 @@
           ).join('');
         }
       };
+
       draw();
       if (fls) fls.onchange = draw;
       if (zms) zms.onchange = draw;
+      if (rng) rng.oninput = () => { if (animTimer) { clearInterval(animTimer); animTimer = null; } draw(); };
+
+      document.querySelectorAll('[data-stage-pct]').forEach((btn) => {
+        btn.onclick = () => {
+          if (animTimer) { clearInterval(animTimer); animTimer = null; }
+          if (rng) rng.value = btn.getAttribute('data-stage-pct');
+          draw();
+        };
+      });
+
+      if (btnPlay) {
+        btnPlay.onclick = () => {
+          if (animTimer) { clearInterval(animTimer); animTimer = null; return; }
+          if (rng) rng.value = '0';
+          draw();
+          animTimer = setInterval(() => {
+            if (!document.getElementById('fullBlueprintCanvas')) {
+              clearInterval(animTimer);
+              return;
+            }
+            const nextVal = Math.min(100, Number(rng.value) + 5);
+            rng.value = String(nextVal);
+            draw();
+            if (nextVal >= 100) {
+              clearInterval(animTimer);
+              animTimer = null;
+            }
+          }, 260);
+        };
+      }
 
       const bPlan = document.getElementById('btnTabPlan');
       const bTasks = document.getElementById('btnTabTasks');
