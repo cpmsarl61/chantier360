@@ -4068,35 +4068,35 @@
     }
 
     win.document.write(
-      "<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Plan Architecture &amp; Construction PDF - " + esc(proj.name) + "</title>" +
-      "<style>" +
-      "body{font-family:Arial,sans-serif;color:#0f172a;margin:24px;line-height:1.45}" +
-      "h1{font-size:18px;margin:0 0 6px;color:#0f172a}" +
-      "h2{font-size:13px;margin:18px 0 8px;border-bottom:2px solid #0f172a;padding-bottom:4px;text-transform:uppercase}" +
-      "table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}" +
-      "th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}" +
-      "th{background:#f1f5f9;font-weight:700}" +
-      "img{width:100%;max-height:400px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc}" +
-      "@media print{.no-print{display:none}}" +
-      "</style></head><body>" +
-      "<div class="no-print" style="margin-bottom:14px">" +
-      "<button onclick="window.print()" style="padding:8px 16px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Enregistrer / Imprimer en PDF</button>" +
-      "</div>" +
-      "<h1>PLAN D\'ARCHITECTURE &amp; PLAN DE CONSTRUCTION — " + esc(proj.name) + "</h1>" +
-      "<p style="font-size:12px;color:#475569">Projet : <strong>" + esc(proj.name) + "</strong> · Catégorie : " + esc(proj.type || "Bâtiment") + " · Localisation : " + esc(proj.location || "N/A") + " · Budget : <strong>" + fmtGNF(proj.budget || 0) + "</strong></p>" +
-      "<h2>1. Plan Architectural Complet (Début à Fin)</h2>" +
-      (imgUrl ? "<img src="" + imgUrl + "" alt="Plan architectural complet">" : "<p>Aperçu du plan indisponible</p>") +
-      "<h2>2. Détail des Pièces &amp; Compartiments (" + rooms.length + ")</h2>" +
-      "<table><thead><tr><th>#</th><th>Pièce / Compartiment</th><th>Rôle &amp; Description</th></tr></thead><tbody>" +
-      rooms.map((r, i) => "<tr><td>" + (i + 1) + "</td><td><strong>" + esc(r.name) + "</strong></td><td>" + esc(r.desc) + "</td></tr>").join("") +
-      "</tbody></table>" +
-      "<h2>3. Plan de Construction &amp; Tâches (" + tasks.length + ")</h2>" +
-      "<table><thead><tr><th>#</th><th>Tâche</th><th>Phase</th><th>Avancement</th><th style="text-align:right">Coût</th></tr></thead><tbody>" +
+      '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Plan Architecture &amp; Construction PDF - ' + esc(proj.name) + '</title>' +
+      '<style>' +
+      'body{font-family:Arial,sans-serif;color:#0f172a;margin:24px;line-height:1.45}' +
+      'h1{font-size:18px;margin:0 0 6px;color:#0f172a}' +
+      'h2{font-size:13px;margin:18px 0 8px;border-bottom:2px solid #0f172a;padding-bottom:4px;text-transform:uppercase}' +
+      'table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}' +
+      'th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}' +
+      'th{background:#f1f5f9;font-weight:700}' +
+      'img{width:100%;max-height:400px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc}' +
+      '@media print{.no-print{display:none}}' +
+      '</style></head><body>' +
+      '<div class="no-print" style="margin-bottom:14px">' +
+      '<button onclick="window.print()" style="padding:8px 16px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Enregistrer / Imprimer en PDF</button>' +
+      '</div>' +
+      '<h1>PLAN D\'ARCHITECTURE &amp; PLAN DE CONSTRUCTION — ' + esc(proj.name) + '</h1>' +
+      '<p style="font-size:12px;color:#475569">Projet : <strong>' + esc(proj.name) + '</strong> · Catégorie : ' + esc(proj.type || 'Bâtiment') + ' · Localisation : ' + esc(proj.location || 'N/A') + ' · Budget : <strong>' + fmtGNF(proj.budget || 0) + '</strong></p>' +
+      '<h2>1. Plan Architectural Complet (Début à Fin)</h2>' +
+      (imgUrl ? '<img src="' + imgUrl + '" alt="Plan architectural complet">' : '<p>Aperçu du plan indisponible</p>') +
+      '<h2>2. Détail des Pièces &amp; Compartiments (' + rooms.length + ')</h2>' +
+      '<table><thead><tr><th>#</th><th>Pièce / Compartiment</th><th>Rôle &amp; Description</th></tr></thead><tbody>' +
+      rooms.map((r, i) => '<tr><td>' + (i + 1) + '</td><td><strong>' + esc(r.name) + '</strong></td><td>' + esc(r.desc) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<h2>3. Plan de Construction &amp; Tâches (' + tasks.length + ')</h2>' +
+      '<table><thead><tr><th>#</th><th>Tâche</th><th>Phase</th><th>Avancement</th><th style="text-align:right">Coût</th></tr></thead><tbody>' +
       (tasks.length
-        ? tasks.map((t, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(t.name) + "</td><td>" + esc(t.stage || "exécution") + "</td><td>" + (Number(t.progress) || 0) + "%</td><td style="text-align:right">" + fmtGNF(t.cost || 0) + "</td></tr>").join("")
-        : "<tr><td colspan="5">Aucune tâche enregistrée</td></tr>") +
-      "</tbody></table>" +
-      "</body></html>"
+        ? tasks.map((t, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(t.name) + '</td><td>' + esc(t.stage || 'exécution') + '</td><td>' + (Number(t.progress) || 0) + '%</td><td style="text-align:right">' + fmtGNF(t.cost || 0) + '</td></tr>').join('')
+        : '<tr><td colspan="5">Aucune tâche enregistrée</td></tr>') +
+      '</tbody></table>' +
+      '</body></html>'
     );
     win.document.close();
     setTimeout(() => { try { win.print(); } catch (e) {} }, 250);
