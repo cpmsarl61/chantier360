@@ -3834,6 +3834,12 @@
   window.openArchitectureAndPlanModal = openArchitectureAndPlanModal;
   window.exportProjectPlanPDF = exportProjectPlanPDF;
   
+  
+  // --- RESILIENT MENU RENDERER ---
+  window.addEventListener("error", function (ev) {
+    console.error("[Chantier360 GlobalError]", ev.message, ev.filename, ev.lineno);
+  });
+  
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
       code: 'C360-00' + (getCompany().projects.length + 1),
