@@ -3593,7 +3593,19 @@
           toast('Fiche chantier mise à jour.');
         } else {
           const defaultKind = v.type === 'Route et VRD' ? 'route' : v.type === 'Mine et carrière' ? 'mine' : v.type === 'Ouvrage d’art' ? 'pont' : v.type === 'Réseaux' ? 'reseau' : 'ouvrage';
-          const floors = Math.max(1, Math.min(5, Number(v.floors || 1)));
+          const _preCat = v.sc_buildingType || 'RESIDENTIAL';
+          const _preMod = (BUILDING_ARCH_CATALOG[_preCat] || []).find(x => x.id === v.sc_archModel) || null;
+          if (_preMod && v.type === 'Bâtiment') {
+            v.floors = _preMod.floors;
+            if (v.siteConfig && Array.isArray(v.siteConfig.buildings) && v.siteConfig.buildings[0]) {
+              Object.assign(v.siteConfig.buildings[0], {
+                category: _preCat, archModelId: _preMod.id, archStyle: _preMod.archStyle,
+                roofType: _preMod.roofType, roofColor: _preMod.roofColor, wallColor: _preMod.wallColor, trimColor: _preMod.trimColor,
+                floors: _preMod.floors, width: _preMod.w, depth: _preMod.d
+              });
+            }
+          }
+          const floors = Math.max(1, Math.min(10, Number(v.floors || 1)));
           const roomNames = String(v.roomsCsv || '').split(',').map(x => x.trim()).filter(Boolean);
           const _selCat = v.sc_buildingType || 'RESIDENTIAL'; const _selMod = (BUILDING_ARCH_CATALOG[_selCat] || []).find(x => x.id === v.sc_archModel) || null; if (_selMod && v.type === 'Bâtiment') { v.floors = _selMod.floors; } const mainW = _selMod ? _selMod.w : (defaultKind === 'route' || defaultKind === 'pont' ? 28 : 14);
           const mainD = _selMod ? _selMod.d : (defaultKind === 'route' || defaultKind === 'pont' ? 9 : 10);
@@ -3644,6 +3656,12 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
         name: b.name || ("Bâtiment " + (idx + 1)),
         kind: "ouvrage",
         category: b.category || "RESIDENTIAL",
+        archModelId: b.archModelId,
+        archStyle: b.archStyle,
+        roofType: b.roofType,
+        roofColor: b.roofColor,
+        wallColor: b.wallColor,
+        trimColor: b.trimColor,
         floors: Math.max(1, Number(b.floors) || floors || 1),
         x: Number(b.x) || 0,
         z: Number(b.z) || 0,
@@ -3873,6 +3891,11 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
       `<label class="flex flex-col gap-1 text-xs font-semibold text-slate-700">Couleur conduites / fourreaux<input name="pipeColor" type="color" value="${esc(m.pipeColor || '#0284c7')}" class="h-10 w-full rounded-xl border border-slate-300 cursor-pointer"></label>`;
     } else {
       const bZones = (project.zones || []).filter(z => z.kind === 'ouvrage');
+      const allModelsOpts = [{ v: '', t: '— Conserver architecture actuelle —' }].concat(
+        Object.entries(BUILDING_ARCH_CATALOG).flatMap(([catKey, list]) =>
+          list.map(m => ({ v: catKey + ':' + m.id, t: '[' + catKey + '] ' + m.label }))
+        )
+      );
       const roofOpts = [
         { v: '1_pente', t: '1 pente (Monopente)' },
         { v: '2_pentes', t: '2 pentes (Classique)' },
@@ -3888,7 +3911,7 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
         roofsHtml = '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"><div class="text-xs font-bold text-slate-700">Toiture par bâtiment (' + bZones.length + ')</div>' +
           bZones.map((bz, idx) =>
             '<div class="grid grid-cols-3 gap-2 items-end">' +
-              '<div class="col-span-2">' + selectField('zRoofType_' + idx, bz.name || ('Bâtiment ' + (idx + 1)), roofOpts, bz.roofType || m.roofType || '2_pentes') + '</div>' +
+              '<div class="col-span-2">' + selectField('zArchModel_' + idx, (bz.name || ('Bâtiment ' + (idx + 1))) + ' · Modèle archi', allModelsOpts, bz.archModelId ? ((bz.category || 'RESIDENTIAL') + ':' + bz.archModelId) : '') + selectField('zRoofType_' + idx, 'Toiture / Pentes', roofOpts, bz.roofType || m.roofType || '2_pentes') + '</div>' +
               '<label class="flex flex-col gap-1 text-xs font-semibold text-slate-700">Couleur<input name="zRoofColor_' + idx + '" type="color" value="' + esc(bz.roofColor || m.roofColor || '#0f766e') + '" class="h-9 w-full rounded-xl border border-slate-300 cursor-pointer"></label>' +
             '</div>'
           ).join('') + '</div>';
@@ -3919,7 +3942,16 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
     showModal('Matériaux, Architecture & Environnement 3D · ' + project.type, fields + envFieldsHtml, v => {
       v.showGrid = !!document.querySelector('#modalForm [name="showGrid"]')?.checked;
       project.materials = { ...m, ...v };
-      (project.zones || []).filter(z => z.kind === 'ouvrage').forEach((bz, idx) => { if (v['zRoofType_' + idx]) bz.roofType = v['zRoofType_' + idx]; if (v['zRoofColor_' + idx]) bz.roofColor = v['zRoofColor_' + idx]; });
+      (project.zones || []).filter(z => z.kind === 'ouvrage').forEach((bz, idx) => { if (v['zArchModel_' + idx]) {
+          const [cK, mId] = v['zArchModel_' + idx].split(':');
+          const modObj = (BUILDING_ARCH_CATALOG[cK] || []).find(x => x.id === mId);
+          if (modObj) {
+            bz.category = cK; bz.archModelId = modObj.id; bz.archStyle = modObj.archStyle;
+            bz.roofType = modObj.roofType; bz.roofColor = modObj.roofColor; bz.wallColor = modObj.wallColor; bz.trimColor = modObj.trimColor;
+            bz.floors = modObj.floors; bz.w = modObj.w; bz.d = modObj.d;
+          }
+        }
+        if (v['zRoofType_' + idx]) bz.roofType = v['zRoofType_' + idx]; if (v['zRoofColor_' + idx]) bz.roofColor = v['zRoofColor_' + idx]; });
       toast('Matériaux, environnement et sol appliqués à la maquette 3D !');
     });
     setTimeout(() => {
