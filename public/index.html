@@ -4758,16 +4758,17 @@
           '<div class="w-full max-h-[540px] overflow-auto rounded-xl border border-slate-300 bg-slate-100 p-2">' +
             '<canvas id="fullBlueprintCanvas" class="block mx-auto rounded shadow-sm bg-white"></canvas>' +
           '</div>' +
-          '<div class="border border-slate-200 rounded-xl bg-white p-3 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 class="text-xs font-extrabold text-slate-900 uppercase">Vues Physiques du Bâtiment Fini (Extérieur → Intérieur Pièce par Pièce)</h4>
-                <p class="text-[11px] text-slate-500">Aperçu complet de l\'extérieur puis de chaque pièce et compartiment intérieur du bâtiment terminé.</p>
-              </div>
-              <button type="button" id="btnRefresh3DPlanViews" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Actualiser Vues 3D</button>
-            </div>
-            <div id="grid3DPlanViews" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
-          </div>
+          '' +
+          '<div class="border border-slate-200 rounded-xl bg-white p-3 space-y-2">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<h4 class="text-xs font-extrabold text-slate-900 uppercase">Vues Physiques du Bâtiment Fini (Extérieur → Intérieur Pièce par Pièce)</h4>' +
+                '<p class="text-[11px] text-slate-500">Aperçu complet de l\'extérieur puis de chaque pièce et compartiment intérieur du bâtiment terminé.</p>' +
+              '</div>' +
+              '<button type="button" id="btnRefresh3DPlanViews" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Actualiser Vues 3D</button>' +
+            '</div>' +
+            '<div id="grid3DPlanViews" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>' +
+          '</div>
           <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">' +
             '<table class="w-full text-left border-collapse text-xs">' +
               '<thead><tr class="bg-slate-50 border-b"><th class="p-2">Code</th><th class="p-2">Zone</th><th class="p-2">Pièce / Compartiment</th><th class="p-2">Dimensions</th><th class="p-2">Surface</th><th class="p-2">Description &amp; Équipements</th></tr></thead>' +
