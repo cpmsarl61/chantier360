@@ -3835,6 +3835,22 @@
   window.openArchitectureAndPlanModal = openArchitectureAndPlanModal;
   window.exportProjectPlanPDF = exportProjectPlanPDF;
   
+  
+  // --- SAFE RENDER GUARD ---
+  const __origRenderAll = typeof renderAll === "function" ? renderAll : null;
+  window.renderAll = function safeRenderAll() {
+    try {
+      const comp = typeof getCompany === "function" ? getCompany() : null;
+      if (comp && (!Array.isArray(comp.projects) || comp.projects.length === 0)) {
+        if (typeof ensureDefaultData === "function") ensureDefaultData();
+      }
+      if (__origRenderAll) return __origRenderAll.apply(this, arguments);
+    } catch (err) {
+      console.error("[Chantier360 renderAll guard]", err);
+    }
+  };
+  if (__origRenderAll) renderAll = window.renderAll;
+  
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
       code: 'C360-00' + (getCompany().projects.length + 1),
