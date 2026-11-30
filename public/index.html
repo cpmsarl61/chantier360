@@ -1591,18 +1591,7 @@
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, colH, 0.55), colMat); col.position.set(fx, 0.7 + colH/2, fz); col.castShadow = true; group.add(col);
       }));
     }
-    if (st.toiture >= 15) {
-      const activeRoofStyle = zone.roofStyle || (typeof getProject === 'function' ? getProject().roofStyle : null) || 'chinois';
-      buildRoofByStyle(
-        group,
-        w,
-        d,
-        0.6 + totalWallH,
-        activeRoofStyle,
-        bimMat({ color: roofColorNum, roughness: 0.55 }, zn),
-        bimMat({ color: trimColorNum, roughness: 0.45 }, zn)
-      );
-    }
+    
   }
 
   function buildBIMBaseVie(group, zone, w, d, st) {
@@ -1756,18 +1745,7 @@
         curb.position.set(0, 0.56, cz); group.add(curb);
       });
     }
-    if (st.toiture >= 15) {
-      const activeRoofStyle = zone.roofStyle || (typeof getProject === 'function' ? getProject().roofStyle : null) || 'chinois';
-      buildRoofByStyle(
-        group,
-        w,
-        d,
-        0.6 + totalWallH,
-        activeRoofStyle,
-        bimMat({ color: roofColorNum, roughness: 0.55 }, zn),
-        bimMat({ color: trimColorNum, roughness: 0.45 }, zn)
-      );
-    }
+    
         for (let px = -w/2 + 3; px < w/2; px += 7) {
           const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.4, 8), bimMat({ color: 0x64748b }));
           pole.position.set(px, 2.2, -d * 0.36); pole.castShadow = true;
@@ -1794,18 +1772,22 @@
       const tower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.5, 3.2), bimMat({ color: structHex, metalness: 0.45 }, zn));
       tower.position.set(w * 0.28, 2.25, -d * 0.2); tower.castShadow = true; group.add(tower);
     }
-    if (st.toiture >= 15) {
+    
+    if (st.toiture >= 15 && appState.viewMode !== 'cut') {
       const activeRoofStyle = zone.roofStyle || (typeof getProject === 'function' ? getProject().roofStyle : null) || 'chinois';
+      const rColor = (typeof roofColorNum !== 'undefined') ? roofColorNum : 0x0f766e;
+      const tColor = (typeof trimColorNum !== 'undefined') ? trimColorNum : 0x1e293b;
       buildRoofByStyle(
         group,
         w,
         d,
         0.6 + totalWallH,
         activeRoofStyle,
-        bimMat({ color: roofColorNum, roughness: 0.55 }, zn),
-        bimMat({ color: trimColorNum, roughness: 0.45 }, zn)
+        bimMat({ color: rColor, roughness: 0.55 }, zn),
+        bimMat({ color: tColor, roughness: 0.45 }, zn)
       );
     }
+
   }
 
   // --- TYPOLOGY 4: OUVRAGE D'ART / PONT (Poutres béton, Mixte acier, ou Pont à Haubans avec pylônes & câbles !) ---
