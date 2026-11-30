@@ -3561,7 +3561,6 @@
   }
 
   
-  // --- 1. PLAN DE CONSTRUCTION SUR MESURE PAR MODÈLE (TÂCHES MODIFIABLES / SUPPRIMABLES / AJOUTABLES) ---
   function buildModelConstructionPlan(proj, zone, budgetTotal) {
     const bgt = Number(budgetTotal || (proj && proj.budget) || 350000000);
     const fl = Math.max(1, Number((zone && zone.floors) || (proj && proj.floors) || 1));
@@ -3574,72 +3573,52 @@
       : ['Hall / Salon', 'Espace Principal', 'Chambre / Bureau', 'Cuisine / Technique', 'Sanitaires'];
 
     const specs = [
-      { code: 'PH-01', stage: 'terrassement', name: 'Implantation topographique, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.10, days: 7 },
-      { code: 'PH-02', stage: 'fondations', name: 'Fouilles, semelles filantes / plots BA, longrines & dallage (' + fl + ' niv.)', pct: 0.18, days: 14 },
-      { code: 'PH-03', stage: 'gros_oeuvre', name: style === 'industrial_shed'
-          ? 'Portiques acier, poteaux, poutres & cloisonnement halle (' + w.toFixed(1) + 'x' + d.toFixed(1) + ' m)'
-          : 'Poteaux, voiles, poutres & dalles (' + fl + ' niveau' + (fl > 1 ? 'x' : '') + ' · ' + style.replace('_', ' ') + ')', pct: 0.30, days: 21 + (fl - 1) * 8 },
-      { code: 'PH-04', stage: 'toiture', name: 'Charpente, couverture (' + roof.replace('_', ' ') + '), chéneaux & étanchéité', pct: 0.14, days: 10 },
-      { code: 'PH-05', stage: 'second_oeuvre', name: 'Cloisonnement & distribution (' + rooms.slice(0, 4).join(', ') + ')', pct: 0.12, days: 14 },
-      { code: 'PH-06', stage: 'second_oeuvre', name: 'Réseaux fluides (AEP, électricité, évacuation), enduits, menuiseries & finitions PDF', pct: 0.16, days: 16 }
+      { code: 'PH-01', stage: 'terrassement', name: 'Implantation, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.10 },
+      { code: 'PH-02', stage: 'fondations', name: 'Fouilles, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.18 },
+      { code: 'PH-03', stage: 'gros_oeuvre', name: 'Structure, poteaux, poutres & dalles (' + fl + ' niv. · ' + style.replace('_', ' ') + ')', pct: 0.30 },
+      { code: 'PH-04', stage: 'toiture', name: 'Charpente, couverture (' + roof.replace('_', ' ') + ') & étanchéité', pct: 0.14 },
+      { code: 'PH-05', stage: 'second_oeuvre', name: 'Cloisonnement & compartiments (' + rooms.slice(0, 4).join(', ') + ')', pct: 0.12 },
+      { code: 'PH-06', stage: 'second_oeuvre', name: 'Réseaux fluides, électricité, enduits & finitions', pct: 0.16 }
     ];
 
     const zId = (zone && zone.id) || null;
-    const baseTime = Date.now();
+    const now = Date.now();
     return specs.map((s, idx) => ({
-      id: 'tsk_m_' + baseTime + '_' + idx,
-      code: s.code,
+      id: 'tsk_m_' + now + '_' + idx,
       name: s.name,
       stage: s.stage,
-      durationDays: s.days,
       progress: 100,
       cost: Math.round(bgt * s.pct),
       zoneId: zId
     }));
   }
 
-  function applyModelPlanToProject(proj, overwriteExisting = true) {
-    if (!proj) return;
+  function applyModelPlanToProject(proj, overwrite = true) {
+    if (!proj) return [];
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
     const mainZone = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
-    const generated = buildModelConstructionPlan(proj, mainZone, proj.budget);
-    if (overwriteExisting || !Array.isArray(proj.tasks) || proj.tasks.length === 0) {
-      proj.tasks = generated;
+    if (overwrite || !Array.isArray(proj.tasks) || proj.tasks.length === 0) {
+      proj.tasks = buildModelConstructionPlan(proj, mainZone, proj.budget);
     }
     return proj.tasks;
   }
 
-  // --- 2. PLAN ARCHITECTURAL COMPLET DU DÉBUT À LA FIN (TOUTES PIÈCES, COMPARTIMENTS, COTES & PHASES) ---
   function renderArchitecturalBlueprintCanvas(canvas, proj, opts = {}) {
     if (!canvas || !proj) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = canvas.clientWidth || 860;
-    const cssH = canvas.clientHeight || 500;
+    const cssW = canvas.clientWidth || 840;
+    const cssH = canvas.clientHeight || 420;
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Fond cartouche plan d'architecture
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, cssW, cssH);
-
-    // Grille technique légère
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-    for (let gx = 20; gx < cssW; gx += 20) {
-      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, cssH); ctx.stroke();
-    }
-    for (let gy = 20; gy < cssH - 78; gy += 20) {
-      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cssW, gy); ctx.stroke();
-    }
-
-    // Bordure plan d'architecte
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2;
-    ctx.strokeRect(12, 12, cssW - 24, cssH - 24);
+    ctx.strokeRect(10, 10, cssW - 20, cssH - 20);
 
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
     const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { name: proj.name || 'Ouvrage', w: 14, d: 10, floors: proj.floors || 1, rooms: [] };
@@ -3648,401 +3627,214 @@
     const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
     const activeFloor = Math.min(flCount, Math.max(1, Number(opts.floor || 1)));
 
-    // Zone de dessin du plan (au-dessus du cartouche inférieur)
-    const drawTop = 64;
-    const drawBottom = cssH - 86;
-    const drawLeft = 66;
-    const drawRight = cssW - 44;
-    const availW = Math.max(120, drawRight - drawLeft);
-    const availH = Math.max(120, drawBottom - drawTop);
-
-    // Parcelle extérieure
-    const parcelW = bW + 10;
-    const parcelD = bD + 8;
-    const scale = Math.min(availW / parcelW, availH / parcelD);
-    const pPxW = parcelW * scale;
-    const pPxD = parcelD * scale;
-    const pLeft = drawLeft + (availW - pPxW) / 2;
-    const pTop = drawTop + (availH - pPxD) / 2;
-
-    // En-tête du plan
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('PLAN ARCHITECTURAL COMPLET (DU DÉBUT À LA FIN) — ' + String(proj.name || 'CHANTIER').toUpperCase(), 24, 34);
-    ctx.fillStyle = '#475569';
-    ctx.font = '11px sans-serif';
-    ctx.fillText('Modèle : ' + (mainZ.archModelId || mainZ.archStyle || 'Standard') + ' · Niveau : R+' + (activeFloor - 1) + ' / ' + flCount + ' · Emprise : ' + bW.toFixed(1) + ' m × ' + bD.toFixed(1) + ' m', 24, 50);
-
-    // Emprise parcelle & clôture
-    ctx.fillStyle = '#ecfdf5';
-    ctx.fillRect(pLeft, pTop, pPxW, pPxD);
-    ctx.strokeStyle = '#15803d';
-    ctx.setLineDash([6, 4]);
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(pLeft, pTop, pPxW, pPxD);
-    ctx.setLineDash([]);
-
-    // Ouvrages secondaires (base vie, logistique, voirie)
-    zones.forEach(z => {
-      if (z === mainZ) return;
-      const zw = Math.max(2, Number(z.w) || 8) * scale;
-      const zd = Math.max(2, Number(z.d) || 6) * scale;
-      const zx = pLeft + pPxW / 2 + (Number(z.x) || 0) * scale - zw / 2;
-      const zy = pTop + pPxD / 2 + (Number(z.z) || 0) * scale - zd / 2;
-      const clampedX = Math.max(pLeft + 4, Math.min(pLeft + pPxW - zw - 4, zx));
-      const clampedY = Math.max(pTop + 4, Math.min(pTop + pPxD - zd - 4, zy));
-      ctx.fillStyle = z.kind === 'route' ? '#cbd5e1' : '#fef3c7';
-      ctx.fillRect(clampedX, clampedY, zw, zd);
-      ctx.strokeStyle = z.kind === 'route' ? '#334155' : '#b45309';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(clampedX, clampedY, zw, zd);
-      ctx.fillStyle = '#1e293b';
-      ctx.font = 'bold 9px sans-serif';
-      ctx.fillText(z.name || z.kind, clampedX + 4, clampedY + 12);
-    });
-
-    // Bâtiment principal
+    const availW = Math.max(140, cssW - 140);
+    const availH = Math.max(120, cssH - 155);
+    const scale = Math.min(availW / (bW + 8), availH / (bD + 6));
     const mPxW = bW * scale;
     const mPxD = bD * scale;
-    const mLeft = pLeft + (pPxW - mPxW) / 2;
-    const mTop = pTop + (pPxD - mPxD) / 2;
+    const mLeft = 80 + (availW - mPxW) / 2;
+    const mTop = 58 + (availH - mPxD) / 2;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('PLAN ARCHITECTURAL COMPLET — ' + String(proj.name || 'CHANTIER').toUpperCase() + ' (Niveau R+' + (activeFloor - 1) + '/' + flCount + ')', 22, 32);
 
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(mLeft, mTop, mPxW, mPxD);
 
-    // Compartiments / Pièces intérieures
-    let rooms = Array.isArray(mainZ.rooms) && mainZ.rooms.length ? mainZ.rooms : [];
-    if (!rooms.length) {
-      rooms = [
-        { name: 'Séjour / Hall', dx: -bW * 0.22, dz: -bD * 0.2, w: bW * 0.44, d: bD * 0.42 },
-        { name: 'Cuisine / Office', dx: bW * 0.22, dz: -bD * 0.2, w: bW * 0.44, d: bD * 0.42 },
-        { name: 'Chambre / Bureau 1', dx: -bW * 0.22, dz: bD * 0.22, w: bW * 0.44, d: bD * 0.42 },
-        { name: 'Suite / Compartiment 2', dx: bW * 0.22, dz: bD * 0.22, w: bW * 0.44, d: bD * 0.42 }
-      ];
-    }
-
+    let rooms = Array.isArray(mainZ.rooms) && mainZ.rooms.length ? mainZ.rooms : [
+      { name: 'Séjour / Hall' }, { name: 'Cuisine' }, { name: 'Chambre 1' }, { name: 'Chambre 2 / Bureau' }
+    ];
     const cols = Math.max(1, Math.ceil(Math.sqrt(rooms.length)));
     const rows = Math.max(1, Math.ceil(rooms.length / cols));
-    const roomColors = ['#eff6ff', '#f0fdf4', '#fefce8', '#fdf2f8', '#f5f3ff', '#ecfeff'];
+    const roomBg = ['#eff6ff', '#f0fdf4', '#fefce8', '#fdf2f8', '#f5f3ff', '#ecfeff'];
 
     rooms.forEach((rm, idx) => {
       const cIdx = idx % cols;
       const rIdx = Math.floor(idx / cols);
-      const rw = (Number(rm.w) || (bW / cols)) * scale;
-      const rd = (Number(rm.d) || (bD / rows)) * scale;
-      const rx = (rm.dx !== undefined && rm.w) ? (mLeft + mPxW / 2 + Number(rm.dx) * scale - rw / 2) : (mLeft + cIdx * (mPxW / cols));
-      const ry = (rm.dz !== undefined && rm.d) ? (mTop + mPxD / 2 + Number(rm.dz) * scale - rd / 2) : (mTop + rIdx * (mPxD / rows));
-      const drawW = Math.min(rw, mLeft + mPxW - rx);
-      const drawH = Math.min(rd, mTop + mPxD - ry);
-      if (drawW <= 4 || drawH <= 4) return;
-
-      ctx.fillStyle = roomColors[idx % roomColors.length];
-      ctx.fillRect(rx, ry, drawW, drawH);
+      const rw = mPxW / cols;
+      const rd = mPxD / rows;
+      const rx = mLeft + cIdx * rw;
+      const ry = mTop + rIdx * rd;
+      ctx.fillStyle = roomBg[idx % roomBg.length];
+      ctx.fillRect(rx, ry, rw, rd);
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(rx, ry, drawW, drawH);
+      ctx.strokeRect(rx, ry, rw, rd);
 
-      // Symbole ouverture / porte sur cloison
-      ctx.strokeStyle = '#0284c7';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(rx + 10, ry + drawH - 2, 7, -Math.PI / 2, 0);
-      ctx.stroke();
-
-      // Nom de la pièce + surface estimée en m²
-      const surfM2 = ((drawW / scale) * (drawH / scale)).toFixed(1);
+      const m2 = ((rw / scale) * (rd / scale)).toFixed(1);
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 10px sans-serif';
-      const label = (rm.name || ('Pièce ' + (idx + 1))).slice(0, 22);
-      ctx.fillText(label, rx + 6, ry + 15);
+      ctx.fillText(String(rm.name || rm).slice(0, 22), rx + 6, ry + 15);
       ctx.fillStyle = '#64748b';
       ctx.font = '9px sans-serif';
-      ctx.fillText(surfM2 + ' m² · Niv. R+' + (activeFloor - 1), rx + 6, ry + 27);
+      ctx.fillText(m2 + ' m² · R+' + (activeFloor - 1), rx + 6, ry + 27);
     });
 
-    // Murs périphériques épais
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.5;
     ctx.strokeRect(mLeft, mTop, mPxW, mPxD);
 
-    // Porte d'entrée principale (façade basse)
-    ctx.fillStyle = '#991b1b';
-    ctx.fillRect(mLeft + mPxW / 2 - 12, mTop + mPxD - 3, 24, 6);
-
-    // Cotes extérieures (Longueur en haut, Largeur à gauche)
+    // Cotes L x l
     ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1;
     ctx.font = 'bold 10px sans-serif';
-    ctx.beginPath();
-    ctx.moveTo(mLeft, mTop - 12); ctx.lineTo(mLeft + mPxW, mTop - 12);
-    ctx.stroke();
-    ctx.fillText('Longueur : ' + bW.toFixed(1) + ' m', mLeft + mPxW / 2 - 38, mTop - 16);
+    ctx.fillText('Longueur : ' + bW.toFixed(1) + ' m', mLeft + mPxW / 2 - 36, mTop - 8);
 
-    ctx.save();
-    ctx.translate(mLeft - 14, mTop + mPxD / 2 + 30);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillText('Largeur : ' + bD.toFixed(1) + ' m', 0, 0);
-    ctx.restore();
-
-    // Cartouche récapitulatif des phases du début à la fin en bas du plan
-    const cartY = cssH - 72;
+    // Cartouche récapitulatif
+    const cartY = cssH - 64;
     ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(18, cartY, cssW - 36, 54);
+    ctx.fillRect(18, cartY, cssW - 36, 46);
     ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = 1;
-    ctx.strokeRect(18, cartY, cssW - 36, 54);
-
-    const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
-    const totalTasks = tasks.length;
-    const avgProg = totalTasks ? Math.round(tasks.reduce((acc, t) => acc + (Number(t.progress) || 0), 0) / totalTasks) : 0;
-    const totalCost = tasks.reduce((acc, t) => acc + (Number(t.cost) || 0), 0) || Number(proj.budget || 0);
-
+    ctx.strokeRect(18, cartY, cssW - 36, 46);
+    const tCount = (proj.tasks || []).length;
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('CARTOUCHE TECHNIQUE — Pièces/Compartiments : ' + rooms.length + ' · Tâches planifiées : ' + totalTasks + ' · Avancement moyen : ' + avgProg + '%', 28, cartY + 20);
-    ctx.fillStyle = '#334155';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('Phases du début à la fin : Terrassement → Fondations → Gros œuvre → Toiture → Second œuvre & Finitions · Coût plan : ' + fmtGNF(totalCost), 28, cartY + 39);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('Pièces / Compartiments : ' + rooms.length + ' · Tâches du plan : ' + tCount + ' · Budget : ' + fmtGNF(proj.budget || 0), 28, cartY + 18);
+    ctx.fillStyle = '#475569';
+    ctx.fillText('Cycle complet : Terrassement → Fondations → Gros œuvre → Toiture → Second œuvre & Finitions', 28, cartY + 34);
   }
 
-  // --- 3. GÉNÉRATION PDF PROFESSIONNELLE (PLAN D'ARCHITECTURE + PLAN DE CONSTRUCTION & TÂCHES) ---
   function exportProjectPlanPDF(proj) {
     if (!proj) return;
-    const blueprintCanvas = document.getElementById('fullBlueprintCanvas');
-    const planDataUrl = blueprintCanvas ? blueprintCanvas.toDataURL('image/png') : '';
+    const cnv = document.getElementById('fullBlueprintCanvas');
+    const imgUrl = cnv ? cnv.toDataURL('image/png') : '';
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
     const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || {};
     const rooms = Array.isArray(mainZ.rooms) ? mainZ.rooms : [];
     const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
 
-    const roomsRows = rooms.length
-      ? rooms.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name || r) + '</td><td>' + esc(r.desc || ('Compartiment ' + (i + 1))) + '</td></tr>').join('')
-      : '<tr><td colspan="3">Compartiments standard selon modèle architectural</td></tr>';
-
-    const taskRows = tasks.length
-      ? tasks.map((t, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(t.name) + '</td><td>' + esc(t.stage || 'Général') + '</td><td>' + (Number(t.progress) || 0) + '%</td><td style="text-align:right">' + fmtGNF(t.cost || 0) + '</td></tr>').join('')
-      : '<tr><td colspan="5">Aucune tâche enregistrée</td></tr>';
-
-    const win = window.open('', '_blank', 'width=1024,height=768');
-    if (!win) {
-      toast('Autorisez les fenêtres pop-up pour générer le PDF.', 'error');
-      return;
-    }
-
-    win.document.write(
-      '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Plan de Construction & Architecture PDF - ' + esc(proj.name) + '</title>' +
-      '<style>body{font-family:Arial,sans-serif;color:#0f172a;margin:24px}h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:20px 0 8px;border-bottom:2px solid #0f172a;padding-bottom:4px}.meta{font-size:12px;color:#475569;margin-bottom:14px}.plan-img{width:100%;max-height:420px;object-fit:contain;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}@media print{.no-print{display:none}}</style>' +
-      '</head><body>' +
-      '<div class="no-print" style="margin-bottom:14px"><button onclick="window.print()" style="padding:8px 16px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Imprimer / Enregistrer en PDF</button></div>' +
-      '<h1>DOSSIER TECHNIQUE : PLAN D'ARCHITECTURE &amp; PLAN DE CONSTRUCTION</h1>' +
-      '<div class="meta"><strong>Projet :</strong> ' + esc(proj.name) + ' (' + esc(proj.code || '') + ') · <strong>Type :</strong> ' + esc(proj.type || '') + ' · <strong>Lieu :</strong> ' + esc(proj.location || '') + ' · <strong>Budget :</strong> ' + fmtGNF(proj.budget || 0) + '</div>' +
-      '<h2>1. Plan Architectural Complet (Du Début à la Fin — Pièces &amp; Compartiments)</h2>' +
-      (planDataUrl ? '<img class="plan-img" src="' + planDataUrl + '" alt="Plan architectural">' : '<p>Plan en cours de génération</p>') +
-      '<h2>2. Nomenclature des Pièces &amp; Compartiments (' + rooms.length + ')</h2>' +
-      '<table><thead><tr><th>#</th><th>Pièce / Compartiment</th><th>Affectation / Détails</th></tr></thead><tbody>' + roomsRows + '</tbody></table>' +
+    const w = window.open('', '_blank', 'width=1000,height=740');
+    if (!w) { toast('Autorisez les pop-ups pour générer le PDF.', 'error'); return; }
+    w.document.write(
+      '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Plan PDF - ' + esc(proj.name) + '</title>' +
+      '<style>body{font-family:Arial,sans-serif;color:#0f172a;margin:24px}h1{font-size:18px;margin:0 0 6px}h2{font-size:13px;margin:18px 0 6px;border-bottom:2px solid #0f172a;padding-bottom:3px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}img{width:100%;max-height:380px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px}@media print{.no-print{display:none}}</style></head><body>' +
+      '<div class="no-print" style="margin-bottom:12px"><button onclick="window.print()" style="padding:8px 14px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Imprimer / Enregistrer en PDF</button></div>' +
+      '<h1>PLAN D'ARCHITECTURE &amp; PLAN DE CONSTRUCTION — ' + esc(proj.name) + '</h1>' +
+      '<p style="font-size:12px;color:#475569">Type : ' + esc(proj.type || '') + ' · Lieu : ' + esc(proj.location || '') + ' · Budget : ' + fmtGNF(proj.budget || 0) + '</p>' +
+      '<h2>1. Plan Architectural Complet (Pièces &amp; Compartiments)</h2>' +
+      (imgUrl ? '<img src="' + imgUrl + '">' : '') +
+      '<h2>2. Pièces &amp; Compartiments (' + rooms.length + ')</h2>' +
+      '<table><thead><tr><th>#</th><th>Pièce / Compartiment</th><th>Détails</th></tr></thead><tbody>' +
+      (rooms.length ? rooms.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name || r) + '</td><td>' + esc(r.desc || 'Compartiment') + '</td></tr>').join('') : '<tr><td colspan="3">Compartiments standard</td></tr>') +
+      '</tbody></table>' +
       '<h2>3. Plan de Construction &amp; Tâches (' + tasks.length + ')</h2>' +
-      '<table><thead><tr><th>#</th><th>Tâche</th><th>Phase</th><th>Avancement</th><th style="text-align:right">Coût</th></tr></thead><tbody>' + taskRows + '</tbody></table>' +
-      '</body></html>'
+      '<table><thead><tr><th>#</th><th>Tâche</th><th>Phase</th><th>Avanc.</th><th style="text-align:right">Coût</th></tr></thead><tbody>' +
+      (tasks.length ? tasks.map((t, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(t.name) + '</td><td>' + esc(t.stage || '') + '</td><td>' + (Number(t.progress) || 0) + '%</td><td style="text-align:right">' + fmtGNF(t.cost || 0) + '</td></tr>').join('') : '<tr><td colspan="5">Aucune tâche</td></tr>') +
+      '</tbody></table></body></html>'
     );
-    win.document.close();
-    setTimeout(() => { try { win.print(); } catch (e) {} }, 250);
+    w.document.close();
+    setTimeout(() => { try { w.print(); } catch (e) {} }, 250);
   }
 
-  // --- 4. MODAL INTERACTIVE : PLAN ARCHITECTURE, PLAN DE CONSTRUCTION (MODIFIER / SUPPRIMER / AJOUTER TÂCHES) & EXPORT PDF ---
-  function openArchitectureAndPlanModal(initialTab = 'plan') {
+  function openArchitectureAndPlanModal(tab = 'plan') {
     const proj = getProject();
     if (!proj) return;
     if (!Array.isArray(proj.tasks) || proj.tasks.length === 0) {
       applyModelPlanToProject(proj, true);
       saveState();
     }
-
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
     const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: proj.floors || 1, rooms: [] };
     const maxFl = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
     const rooms = Array.isArray(mainZ.rooms) ? mainZ.rooms : [];
     const tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
 
-    const roomsListHtml = rooms.length
-      ? '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' + rooms.map((r, idx) =>
-          '<div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">' +
-            '<div><span class="font-bold text-slate-800">' + (idx + 1) + '. ' + esc(r.name || r) + '</span><div class="text-[11px] text-slate-500">' + esc(r.desc || 'Compartiment intérieur') + '</div></div>' +
-            '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">Niv. R+' + Math.min(maxFl - 1, idx % maxFl) + '</span>' +
-          '</div>'
-        ).join('') + '</div>'
-      : '<div class="text-xs text-slate-500">Aucune pièce détaillée enregistrée pour ce modèle.</div>';
-
-    const tasksRowsHtml = tasks.map((t, idx) =>
-      '<tr class="border-b border-slate-100 text-xs">' +
-        '<td class="py-2 pr-2 font-semibold text-slate-500">' + (idx + 1) + '</td>' +
-        '<td class="py-2 pr-2 font-semibold text-slate-800">' + esc(t.name) + '</td>' +
-        '<td class="py-2 pr-2 text-slate-600">' + esc(t.stage || 'gros_oeuvre') + '</td>' +
-        '<td class="py-2 pr-2 font-semibold text-emerald-700">' + (Number(t.progress) || 0) + '%</td>' +
-        '<td class="py-2 pr-2 text-right font-semibold text-slate-800">' + fmtGNF(t.cost || 0) + '</td>' +
-        '<td class="py-2 text-right whitespace-nowrap space-x-1">' +
-          '<button type="button" data-edit-task="' + esc(t.id) + '" class="px-2 py-1 rounded bg-amber-100 text-amber-800 font-bold hover:bg-amber-200">Modifier</button>' +
-          '<button type="button" data-del-task="' + esc(t.id) + '" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold hover:bg-rose-200">Supprimer</button>' +
-        '</td>' +
-      '</tr>'
-    ).join('');
-
-    const bodyHtml =
-      '<div class="space-y-4">' +
+    const htmlBody =
+      '<div class="space-y-3">' +
         '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">' +
-          '<div class="flex flex-wrap gap-2">' +
-            '<button type="button" id="tabBtnPlan" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (initialTab === 'plan' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Plan Architectural Complet</button>' +
-            '<button type="button" id="tabBtnTasks" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (initialTab === 'tasks' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Plan de Construction &amp; Tâches (' + tasks.length + ')</button>' +
+          '<div class="flex gap-2">' +
+            '<button type="button" id="btnTabPlan" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'plan' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Plan Architecture</button>' +
+            '<button type="button" id="btnTabTasks" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (tab === 'tasks' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700') + '">Tâches du Plan (' + tasks.length + ')</button>' +
           '</div>' +
-          '<button type="button" id="btnExportPlanPdfNow" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">Générer le Plan en PDF</button>' +
+          '<button type="button" id="btnPdfPlanExport" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">Générer PDF</button>' +
         '</div>' +
-
-        '<div id="panelArchPlan" class="' + (initialTab === 'plan' ? '' : 'hidden') + ' space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
-            '<div class="font-bold text-slate-700">Vue complète du début à la fin — Pièces &amp; Compartiments (' + rooms.length + ')</div>' +
-            '<label class="inline-flex items-center gap-2 font-semibold text-slate-700">Niveau affiché : ' +
-              '<select id="blueprintFloorSel" class="border border-slate-300 rounded-lg px-2 py-1 bg-white">' +
-                Array.from({ length: maxFl }, (_, f) => '<option value="' + (f + 1) + '">Niveau R+' + f + '</option>').join('') +
-              '</select>' +
-            '</label>' +
-          '</div>' +
-          '<canvas id="fullBlueprintCanvas" class="w-full h-[420px] rounded-xl border border-slate-300 bg-slate-50"></canvas>' +
-          '<div class="text-xs font-bold text-slate-800 pt-1">Liste des pièces et compartiments</div>' +
-          roomsListHtml +
+        '<div id="secPlan" class="' + (tab === 'plan' ? '' : 'hidden') + ' space-y-2">' +
+          '<div class="flex items-center justify-between text-xs"><span class="font-bold text-slate-700">Pièces &amp; Compartiments (' + rooms.length + ')</span>' +
+          '<select id="selFloorPlan" class="border border-slate-300 rounded px-2 py-1 text-xs">' +
+          Array.from({ length: maxFl }, (_, f) => '<option value="' + (f + 1) + '">Niveau R+' + f + '</option>').join('') +
+          '</select></div>' +
+          '<canvas id="fullBlueprintCanvas" class="w-full h-[380px] rounded-xl border border-slate-300 bg-slate-50"></canvas>' +
         '</div>' +
-
-        '<div id="panelConstructionTasks" class="' + (initialTab === 'tasks' ? '' : 'hidden') + ' space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2">' +
-            '<div class="text-xs font-bold text-slate-800">Tâches du modèle de construction (modifiables, supprimables ou ajoutables)</div>' +
-            '<div class="flex gap-2">' +
-              '<button type="button" id="btnRegenModelPlan" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 hover:bg-slate-200">Régénérer plan du modèle</button>' +
-              '<button type="button" id="btnAddCustomTask" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">+ Ajouter une tâche</button>' +
-            '</div>' +
+        '<div id="secTasks" class="' + (tab === 'tasks' ? '' : 'hidden') + ' space-y-2">' +
+          '<div class="flex flex-wrap justify-between gap-2">' +
+            '<button type="button" id="btnResetModelTasks" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800">Plan type du modèle</button>' +
+            '<button type="button" id="btnNewTaskPlan" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">+ Ajouter tâche</button>' +
           '</div>' +
-          '<div class="overflow-x-auto max-h-[340px] border border-slate-200 rounded-xl p-2 bg-white">' +
-            '<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 text-[11px] text-slate-500 uppercase"><th class="py-1.5 pr-2">#</th><th class="py-1.5 pr-2">Tâche</th><th class="py-1.5 pr-2">Phase</th><th class="py-1.5 pr-2">Avanc.</th><th class="py-1.5 pr-2 text-right">Coût</th><th class="py-1.5 text-right">Actions</th></tr></thead><tbody>' + tasksRowsHtml + '</tbody></table>' +
+          '<div class="max-h-[320px] overflow-y-auto border border-slate-200 rounded-xl p-2 bg-white">' +
+            '<table class="w-full text-left border-collapse text-xs"><thead><tr class="border-b"><th class="py-1">Tâche</th><th class="py-1">Phase</th><th class="py-1">%</th><th class="py-1 text-right">Coût</th><th class="py-1 text-right">Action</th></tr></thead><tbody>' +
+            tasks.map(t =>
+              '<tr class="border-b border-slate-100"><td class="py-1.5 pr-2 font-semibold">' + esc(t.name) + '</td><td class="py-1.5 pr-2">' + esc(t.stage || '') + '</td><td class="py-1.5 pr-2">' + (Number(t.progress) || 0) + '%</td><td class="py-1.5 pr-2 text-right">' + fmtGNF(t.cost || 0) + '</td>' +
+              '<td class="py-1.5 text-right whitespace-nowrap"><button type="button" data-ed="' + esc(t.id) + '" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold mr-1">Modifier</button><button type="button" data-rm="' + esc(t.id) + '" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">Supprimer</button></td></tr>'
+            ).join('') +
+            '</tbody></table>' +
           '</div>' +
         '</div>' +
       '</div>';
 
-    showModal('Plan d'Architecture, Plan de Construction & PDF — ' + proj.name, bodyHtml, () => true);
+    showModal('Plan Architecture & Construction — ' + proj.name, htmlBody, () => true);
 
     setTimeout(() => {
       const cnv = document.getElementById('fullBlueprintCanvas');
-      const flSel = document.getElementById('blueprintFloorSel');
-      const redraw = () => renderArchitecturalBlueprintCanvas(cnv, proj, { floor: flSel ? Number(flSel.value) : 1 });
-      redraw();
-      if (flSel) flSel.onchange = redraw;
+      const fls = document.getElementById('selFloorPlan');
+      const draw = () => renderArchitecturalBlueprintCanvas(cnv, proj, { floor: fls ? Number(fls.value) : 1 });
+      draw();
+      if (fls) fls.onchange = draw;
 
-      const tPlan = document.getElementById('tabBtnPlan');
-      const tTasks = document.getElementById('tabBtnTasks');
-      const pPlan = document.getElementById('panelArchPlan');
-      const pTasks = document.getElementById('panelConstructionTasks');
-      if (tPlan && tTasks && pPlan && pTasks) {
-        tPlan.onclick = () => {
-          pPlan.classList.remove('hidden'); pTasks.classList.add('hidden');
-          tPlan.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white';
-          tTasks.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700';
-          redraw();
-        };
-        tTasks.onclick = () => {
-          pTasks.classList.remove('hidden'); pPlan.classList.add('hidden');
-          tTasks.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white';
-          tPlan.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700';
-        };
+      const bPlan = document.getElementById('btnTabPlan');
+      const bTasks = document.getElementById('btnTabTasks');
+      const sPlan = document.getElementById('secPlan');
+      const sTasks = document.getElementById('secTasks');
+      if (bPlan && bTasks && sPlan && sTasks) {
+        bPlan.onclick = () => { sPlan.classList.remove('hidden'); sTasks.classList.add('hidden'); draw(); };
+        bTasks.onclick = () => { sTasks.classList.remove('hidden'); sPlan.classList.add('hidden'); };
       }
 
-      const btnPdf = document.getElementById('btnExportPlanPdfNow');
-      if (btnPdf) {
-        btnPdf.onclick = () => {
-          redraw();
-          exportProjectPlanPDF(proj);
-        };
-      }
+      const bPdf = document.getElementById('btnPdfPlanExport');
+      if (bPdf) bPdf.onclick = () => { draw(); exportProjectPlanPDF(proj); };
 
-      const btnRegen = document.getElementById('btnRegenModelPlan');
-      if (btnRegen) {
-        btnRegen.onclick = () => {
-          applyModelPlanToProject(proj, true);
-          saveState();
-          renderAll();
-          openArchitectureAndPlanModal('tasks');
-          toast('Plan de construction régénéré selon le modèle sélectionné.');
-        };
-      }
+      const bReset = document.getElementById('btnResetModelTasks');
+      if (bReset) bReset.onclick = () => {
+        applyModelPlanToProject(proj, true);
+        saveState(); renderAll(); openArchitectureAndPlanModal('tasks');
+        toast('Plan de construction régénéré pour ce modèle.');
+      };
 
-      const btnAdd = document.getElementById('btnAddCustomTask');
-      if (btnAdd) {
-        btnAdd.onclick = () => {
-          showModal('Ajouter une tâche au plan de construction',
-            inputField('tName', 'Intitulé de la tâche', '') +
-            selectField('tStage', 'Phase de construction', ['terrassement', 'fondations', 'gros_oeuvre', 'toiture', 'second_oeuvre'], 'gros_oeuvre') +
-            '<div class="grid grid-cols-2 gap-2">' +
-              inputField('tProgress', 'Avancement (%)', 0, 'number', 'min="0" max="100"') +
-              inputField('tCost', 'Coût estimé (GNF)', 15000000, 'number', 'min="0" step="100000"') +
-            '</div>',
-            (tv) => {
-              if (!String(tv.tName || '').trim()) { toast('Saisissez un intitulé de tâche.', 'error'); return false; }
-              proj.tasks = Array.isArray(proj.tasks) ? proj.tasks : [];
-              proj.tasks.push({
-                id: 'tsk_' + Date.now(),
-                name: tv.tName.trim(),
-                stage: tv.tStage || 'gros_oeuvre',
-                progress: Math.max(0, Math.min(100, Number(tv.tProgress) || 0)),
-                cost: Math.max(0, Number(tv.tCost) || 0),
-                zoneId: mainZ.id || null
-              });
-              saveState();
-              renderAll();
-              openArchitectureAndPlanModal('tasks');
-              toast('Tâche ajoutée au plan de construction.');
-              return true;
-            }
-          );
-        };
-      }
+      const bAdd = document.getElementById('btnNewTaskPlan');
+      if (bAdd) bAdd.onclick = () => {
+        showModal('Nouvelle tâche', inputField('tn', 'Intitulé', '') + inputField('tp', 'Avancement (%)', 0, 'number', 'min="0" max="100"') + inputField('tc', 'Coût (GNF)', 10000000, 'number', 'min="0"'), (tv) => {
+          if (!String(tv.tn || '').trim()) return false;
+          proj.tasks = proj.tasks || [];
+          proj.tasks.push({ id: 'tsk_' + Date.now(), name: tv.tn.trim(), stage: 'gros_oeuvre', progress: Number(tv.tp) || 0, cost: Number(tv.tc) || 0, zoneId: mainZ.id || null });
+          saveState(); renderAll(); openArchitectureAndPlanModal('tasks');
+          return true;
+        });
+      };
 
-      document.querySelectorAll('[data-edit-task]').forEach(btn => {
-        btn.onclick = () => {
-          const tid = btn.getAttribute('data-edit-task');
-          const taskObj = (proj.tasks || []).find(x => x.id === tid);
-          if (!taskObj) return;
-          showModal('Modifier la tâche',
-            inputField('tName', 'Intitulé de la tâche', taskObj.name) +
-            selectField('tStage', 'Phase de construction', ['terrassement', 'fondations', 'gros_oeuvre', 'toiture', 'second_oeuvre'], taskObj.stage || 'gros_oeuvre') +
-            '<div class="grid grid-cols-2 gap-2">' +
-              inputField('tProgress', 'Avancement (%)', taskObj.progress || 0, 'number', 'min="0" max="100"') +
-              inputField('tCost', 'Coût estimé (GNF)', taskObj.cost || 0, 'number', 'min="0" step="100000"') +
-            '</div>',
-            (tv) => {
-              if (!String(tv.tName || '').trim()) { toast('Intitulé requis.', 'error'); return false; }
-              taskObj.name = tv.tName.trim();
-              taskObj.stage = tv.tStage || taskObj.stage;
-              taskObj.progress = Math.max(0, Math.min(100, Number(tv.tProgress) || 0));
-              taskObj.cost = Math.max(0, Number(tv.tCost) || 0);
-              saveState();
-              renderAll();
-              openArchitectureAndPlanModal('tasks');
-              toast('Tâche mise à jour.');
-              return true;
-            }
-          );
+      document.querySelectorAll('[data-ed]').forEach(el => {
+        el.onclick = () => {
+          const item = (proj.tasks || []).find(x => x.id === el.getAttribute('data-ed'));
+          if (!item) return;
+          showModal('Modifier la tâche', inputField('tn', 'Intitulé', item.name) + inputField('tp', 'Avancement (%)', item.progress || 0, 'number', 'min="0" max="100"') + inputField('tc', 'Coût (GNF)', item.cost || 0, 'number', 'min="0"'), (tv) => {
+            if (!String(tv.tn || '').trim()) return false;
+            item.name = tv.tn.trim(); item.progress = Number(tv.tp) || 0; item.cost = Number(tv.tc) || 0;
+            saveState(); renderAll(); openArchitectureAndPlanModal('tasks');
+            return true;
+          });
         };
       });
 
-      document.querySelectorAll('[data-del-task]').forEach(btn => {
-        btn.onclick = () => {
-          const tid = btn.getAttribute('data-del-task');
-          proj.tasks = (proj.tasks || []).filter(x => x.id !== tid);
-          saveState();
-          renderAll();
-          openArchitectureAndPlanModal('tasks');
-          toast('Tâche supprimée du plan de construction.');
+      document.querySelectorAll('[data-rm]').forEach(el => {
+        el.onclick = () => {
+          proj.tasks = (proj.tasks || []).filter(x => x.id !== el.getAttribute('data-rm'));
+          saveState(); renderAll(); openArchitectureAndPlanModal('tasks');
         };
       });
     }, 20);
   }
-
+  window.openArchitectureAndPlanModal = openArchitectureAndPlanModal;
+  window.exportProjectPlanPDF = exportProjectPlanPDF;
+  
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
       code: 'C360-00' + (getCompany().projects.length + 1),
@@ -4268,7 +4060,6 @@
         equipment: []
       };
 
-      applyModelPlanToProject(newProj, true);
       getCompany().projects.push(newProj);
       appState.projectIdx = getCompany().projects.length - 1;
       appState.selectedZoneId = null;
