@@ -3427,429 +3427,276 @@
   }
 
   function openProjectModal(isEdit = false) {
-    const p = isEdit ? getProject() : { code: 'C360-00' + (getCompany().projects.length + 1), name: '', type: 'Bâtiment', subtype: 'maison_rdc', floors: 1, client: '', country: 'Guinée', location: 'Conakry', budget: 350000000, status: 'Actif' };
-    const getSubtypeOpts = tp => (SUBTYPES_BY_TYPE[tp] || SUBTYPES_BY_TYPE['Bâtiment']).map(st => ({ v: st.id, t: st.label }));
-    const initialSub = p.subtype || getSubtypeOpts(p.type)[0].v;
-    const initialMeta = (SUBTYPES_BY_TYPE[p.type] || []).find(x => x.id === initialSub) || SUBTYPES_BY_TYPE['Bâtiment'][0];
+    const p = isEdit ? getProject() : {
+      code: 'C360-00' + (getCompany().projects.length + 1),
+      name: '',
+      type: 'Bâtiment',
+      floors: 1,
+      client: '',
+      country: 'Guinée',
+      location: 'Conakry',
+      budget: 350000000,
+      status: 'Actif'
+    };
 
-    const extraCreateHtml = isEdit ? '' : `
-      <div id="subtypeWrap">${selectField('subtype', 'Modèle / Architecture détaillée', getSubtypeOpts(p.type), initialSub)}</div>
-      <div class="grid grid-cols-2 gap-2">
-        ${inputField('floors', 'Niveaux / Étages (1=RDC, 2=R+1…)', p.floors || initialMeta.floors, 'number', 'min="1" max="5"')}
-        ${inputField('roomsCsv', 'Pièces / Compartiments (séparés par virgule)', initialMeta.defaultRooms.join(', '), 'text')}
-      ${selectField('roofStyle', 'Type de toiture', [
-        { v: 'chinois', t: 'Toiture Chinois (avant-toits relevés & faîtage)' },
-        { v: 'americain', t: 'Toiture Américain (forte pente & lucarne)' },
-        { v: 'correen', t: 'Toiture Corréen (versants nets & couronnement)' },
-        { v: 'gable', t: 'Deux pentes classique' },
-        { v: 'flat', t: 'Toiture terrasse / acrotère' }
-      ], p.roofStyle || (p.zones && p.zones[0] && p.zones[0].roofStyle) || 'chinois')}
-      </div>
-      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-1.5 text-xs">
-        <span class="font-bold text-slate-700">Zones annexes optionnelles (non créées par défaut) :</span>
-        <label class="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer"><input type="checkbox" name="withBaseVie" class="accent-emerald-600 w-4 h-4"> Inclure une Base vie (bureaux / vestiaires de chantier)</label>
-        <label class="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer"><input type="checkbox" name="withLogistique" class="accent-emerald-600 w-4 h-4"> Inclure une Aire Logistique / Dépôt matériaux</label>
-      </div>`;
-
-    showModal(isEdit ? 'Modifier le chantier' : 'Nouveau chantier détaillé',
-      inputField('code', 'Code chantier', p.code) +
-      inputField('name', 'Nom du projet', p.name) +
-      selectField('type', 'Catégorie de chantier', PROJECT_TYPES, p.type) +
-      '<div id="dedicatedTypeForm"></div>' +
-      extraCreateHtml +
-      (() => {
-        if (p.type !== 'Bâtiment') return '';
+    const renderTechSection = (tp) => {
+      if (tp === 'Bâtiment') {
         const sc = p.siteConfig || {};
         const b0 = (sc.buildings && sc.buildings[0]) || {};
         const cat = b0.category || 'RESIDENTIAL';
-        const list = BUILDING_ARCH_CATALOG[cat] || BUILDING_ARCH_CATALOG.RESIDENTIAL;
-        return '<div id="archCatalogWrap" class="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">' +
-          selectField('sc_buildingType', 'Type de bâtiment', BUILDING_TYPES_LIST, cat) +
-          selectField('sc_archModel', 'Modèle d\x27architecture (20 modèles)', list.map(m => ({ v: m.id, t: m.label })), b0.archModelId || list[0].id) +
+        const list = (typeof BUILDING_ARCH_CATALOG !== 'undefined' && BUILDING_ARCH_CATALOG[cat]) || [];
+        const mod = list.find(x => x.id === b0.archModelId) || list[0] || { floors: 1, w: 14, d: 11, roofType: '4_pentes', rooms: ['Salon', 'Chambre 1', 'Cuisine'] };
+        const roofOpts = [
+          { v: '1_pente', t: '1 pente (Monopente)' },
+          { v: '2_pentes', t: '2 pentes (Classique)' },
+          { v: '3_pentes', t: '3 pentes (Croupe simple)' },
+          { v: '4_pentes', t: '4 pentes (Pavillon)' },
+          { v: 'multi_pentes', t: 'Multi-pentes (Toit croisé)' },
+          { v: 'mansart', t: 'Mansart (Double pente brisée)' },
+          { v: 'metallique', t: 'Charpente métallique (Bac acier)' },
+          { v: 'terrasse', t: 'Toiture terrasse béton (Moderne)' }
+        ];
+        return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">' +
+          '<div class="font-bold text-slate-800">2. Architecture &amp; Conception du Bâtiment</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            selectField('sc_buildingType', 'Type de bâtiment', typeof BUILDING_TYPES_LIST !== 'undefined' ? BUILDING_TYPES_LIST : [{ v: 'RESIDENTIAL', t: 'Résidentiel' }], cat) +
+            selectField('sc_archModel', 'Modèle d\x27architecture (' + list.length + ' modèles)', list.map(m => ({ v: m.id, t: m.label })), mod.id) +
+          '</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+            inputField('floors', 'Niveaux / Étages', b0.floors || mod.floors || 1, 'number', 'min="1" max="20"') +
+            inputField('sc_buildingWidth', 'Longueur (m)', b0.width || mod.w || 14, 'number', 'min="2" step="0.5"') +
+            inputField('sc_buildingDepth', 'Largeur (m)', b0.depth || mod.d || 11, 'number', 'min="2" step="0.5"') +
+            selectField('sc_roofType', 'Toiture / Pentes', roofOpts, b0.roofType || mod.roofType || '4_pentes') +
+          '</div>' +
+          inputField('roomsCsv', 'Pièces intérieures (séparées par virgule)', (mod.rooms || []).join(', ')) +
         '</div>';
-      })() +
-      inputField('client', 'Maître d’ouvrage', p.client) +
-      '<div class="grid grid-cols-2 gap-2">' + inputField('country', 'Pays', p.country || 'Guinée') + inputField('location', 'Ville / Zone', p.location) + '</div>' +
-      inputField('budget', 'Budget prévisionnel (GNF)', p.budget, 'number', 'min="0"') +
-      selectField('status', 'Statut', ['En préparation', 'Actif', 'Suspendu', 'Terminé', 'Archivé'], p.status) +
-      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">` +
-      `<div class="font-bold text-slate-800">Localisation foncière (Lotissement &amp; Parcelle)</div>` +
-      `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Lotissement<input name="sc_lotissement" type="text" value="" placeholder="Ex. Lotissement Kipé / Boké" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">N° de parcelle<input name="sc_parcelNumber" type="text" value="" placeholder="Ex. Parcelle 142, Îlot 8" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
-      `</div>` +
-      `<div class="grid grid-cols-2 gap-2">` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Largeur emprise (m)<input name="sc_parcelWidth" type="number" min="5" step="1" value="30" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Profondeur emprise (m)<input name="sc_parcelDepth" type="number" min="5" step="1" value="20" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-normal bg-white"></label>` +
-      `</div></div>` +
-      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">` +
-      `<label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer"><input type="checkbox" name="sc_includeBuildings" checked class="accent-emerald-600 w-4 h-4"> Bâtiments sur le chantier (nombre, type, dimensions, emplacement &amp; orientation)</label>` +
-      `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Nombre de bâtiments<input name="sc_buildingCount" type="number" min="0" max="30" value="1" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Type de bâtiment<select name="sc_buildingType" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="RESIDENTIAL">Résidentiel / Villa</option><option value="COMMERCIAL">Commercial / Bureau</option><option value="LOGISTICS">Entrepôt / Hangar</option><option value="INDUSTRIAL">Industriel / Atelier</option><option value="PUBLIC">Équipement public</option></select></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Niveaux / Étages<input name="sc_buildingFloors" type="number" min="1" max="40" value="1" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Longueur bâtiment (m)<input name="sc_buildingWidth" type="number" min="2" step="0.5" value="12" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Largeur bâtiment (m)<input name="sc_buildingDepth" type="number" min="2" step="0.5" value="9" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Orientation (°)<input name="sc_buildingRot" type="number" step="5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Emplacement X (m)<input name="sc_buildingX" type="number" step="0.5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Emplacement Z (m)<input name="sc_buildingZ" type="number" step="0.5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `</div></div>` +
-      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">` +
-      `<label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer"><input type="checkbox" name="sc_includeRoads"  class="accent-emerald-600 w-4 h-4"> Routes / Voirie (décochée par défaut — aucune route si non cochée)</label>` +
-      `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Longueur route (m)<input name="sc_roadLength" type="number" min="5" step="1" value="120" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Largeur route (m)<input name="sc_roadWidth" type="number" min="2" step="0.5" value="7" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Revêtement<select name="sc_roadSurface" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="ASPHALT">Bitume / Enrobé</option><option value="CONCRETE">Béton armé</option><option value="LATERITE">Latérite compactée</option><option value="PAVED">Pavés</option></select></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Orientation route (°)<input name="sc_roadRot" type="number" step="5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Position route X (m)<input name="sc_roadX" type="number" step="1" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Position route Z (m)<input name="sc_roadZ" type="number" step="1" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Carrefour / Rond-point<select name="sc_intersectionType" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="NONE">Aucun</option><option value="ROUNDABOUT">Rond-point</option><option value="CROSS">Carrefour en croix</option><option value="T_JUNCTION">Carrefour en T</option></select></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Nb carrefours<input name="sc_intersectionCount" type="number" min="0" max="20" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `</div>` +
-      `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-200 items-end">` +
-      `<label class="inline-flex items-center gap-2 font-semibold text-slate-700 py-1.5 cursor-pointer"><input type="checkbox" name="sc_hasBridge"  class="accent-emerald-600 w-4 h-4"> Présence de pont(s)</label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Type de pont<select name="sc_bridgeType" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="BEAM">Pont à poutres</option><option value="SLAB">Pont dalle</option><option value="BOX_CULVERT">Dalot / Cadre</option><option value="ARCH">Pont en arc</option><option value="TRUSS">Pont treillis</option></select></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Nb ponts<input name="sc_bridgeCount" type="number" min="1" max="20" value="1" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Franchissement sur<input name="sc_bridgeCrossing" type="text" value="Cours d'eau" placeholder="Cours d'eau, ravin, voie..." class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `</div></div>` +
-      `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">` +
-      `<div class="font-bold text-slate-800">Autre composant du chantier (clôture, aire, drainage, réseau...)</div>` +
-      `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Désignation<input name="sc_otherLabel" type="text" value="" placeholder="Ex. Clôture / Caniveau" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Catégorie<select name="sc_otherKind" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"><option value="">Aucun composant</option><option value="FENCE">Clôture / Mur</option><option value="YARD">Aire / Plateforme</option><option value="DRAINAGE">Caniveau / Drainage</option><option value="UTILITY">Réseau / Forage / Énergie</option><option value="OTHER">Autre ouvrage</option></select></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Long. / Larg. (m)<input name="sc_otherWidth" type="number" min="1" step="0.5" value="20" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `<label class="flex flex-col gap-1 font-semibold text-slate-700">Pos. X (m)<input name="sc_otherX" type="number" step="0.5" value="0" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-normal bg-white"></label>` +
-      `</div></div>` +
-      (isEdit ? '<div class="flex gap-3 pt-1"><button type="button" id="btnArchiveInModal" class="text-xs font-semibold text-amber-700 hover:underline">' + (p.status === 'Archivé' ? 'Désarchiver' : 'Archiver ce chantier') + '</button><button type="button" id="btnDeleteInModal" class="text-xs font-semibold text-rose-600 hover:underline">Supprimer ce chantier</button></div>' : ''),
-      v => {
-        v.budget = Number(v.budget);
-        const scIncludeBuildings = Boolean(v.sc_includeBuildings);
-        const scBuildingCount = Math.max(0, Number(v.sc_buildingCount) || 0);
-        const scIncludeRoads = Boolean(v.sc_includeRoads);
-        const scBuildings = scIncludeBuildings ? Array.from({ length: scBuildingCount }).map((_, idx) => ({
-          id: "b-" + Date.now() + "-" + (idx + 1),
-          name: scBuildingCount === 1 ? (v.name || "Bâtiment 1") : ("Bâtiment " + (idx + 1)),
-          category: v.sc_buildingType || "RESIDENTIAL",
-          floors: Math.max(1, Number(v.sc_buildingFloors) || 1),
-          width: Math.max(2, Number(v.sc_buildingWidth) || 12),
-          depth: Math.max(2, Number(v.sc_buildingDepth) || 9),
-          height: 3.4,
-          x: (Number(v.sc_buildingX) || 0) + idx * ((Number(v.sc_buildingWidth) || 12) + 4),
-          z: Number(v.sc_buildingZ) || 0,
-          rotationDeg: Number(v.sc_buildingRot) || 0
-        })) : [];
-        const scRoads = scIncludeRoads ? [{
-          id: "r-" + Date.now() + "-1",
-          name: (v.name || "Route") + " (Voirie)",
-          length: Math.max(5, Number(v.sc_roadLength) || 120),
-          width: Math.max(2, Number(v.sc_roadWidth) || 7),
-          surface: v.sc_roadSurface || "ASPHALT",
-          x: Number(v.sc_roadX) || 0,
-          z: Number(v.sc_roadZ) || 0,
-          rotationDeg: Number(v.sc_roadRot) || 0,
-          hasBridge: Boolean(v.sc_hasBridge),
-          bridgeCount: Math.max(1, Number(v.sc_bridgeCount) || 1),
-          bridgeType: v.sc_bridgeType || "BEAM",
-          bridgeCrossing: (v.sc_bridgeCrossing || "Cours d'eau").trim(),
-          bridgePosition: 50,
-          intersectionType: v.sc_intersectionType || "NONE",
-          intersectionCount: Number(v.sc_intersectionCount) || 0,
-          intersectionPosition: 60
-        }] : [];
-        const scOtherComponents = v.sc_otherKind ? [{
-          id: "c-" + Date.now() + "-1",
-          label: (v.sc_otherLabel || "Composant").trim(),
-          kind: v.sc_otherKind,
-          width: Math.max(1, Number(v.sc_otherWidth) || 20),
-          depth: 1.2,
-          x: Number(v.sc_otherX) || 0,
-          z: 10,
-          details: (v.sc_lotissement || v.sc_parcelNumber) ? [v.sc_lotissement, v.sc_parcelNumber].filter(Boolean).join(" · ") : ""
-        }] : [];
-        v.siteConfig = {
-          lotissement: (v.sc_lotissement || "").trim(),
-          parcelNumber: (v.sc_parcelNumber || "").trim(),
-          parcelWidth: Math.max(5, Number(v.sc_parcelWidth) || 30),
-          parcelDepth: Math.max(5, Number(v.sc_parcelDepth) || 20),
-          includeBuildings: scIncludeBuildings,
-          buildings: scBuildings,
-          includeRoads: scIncludeRoads,
-          roads: scRoads,
-          otherComponents: scOtherComponents
-        };
-        if (v.type === "Route et VRD") v.siteConfig = buildRouteSiteConfig(v, p && p.siteConfig);
-        else if (v.type === "Bâtiment") v.siteConfig = buildBuildingSiteConfig(v, p && p.siteConfig);
-        else if (v.type === "Mine et carrière") v.siteConfig = buildMineSiteConfig(v);
-        else if (v.type === "Ouvrage d’art") v.siteConfig = buildStructureSiteConfig(v);
-        else if (v.type === "Réseaux") v.siteConfig = buildNetworkSiteConfig(v);
-        if (v.siteConfig.lotissement || v.siteConfig.parcelNumber) {
-          const refFonciere = [v.siteConfig.lotissement && ("Lot. " + v.siteConfig.lotissement), v.siteConfig.parcelNumber && ("Parcelle " + v.siteConfig.parcelNumber)].filter(Boolean).join(", ");
-          v.location = [v.location, refFonciere].filter(Boolean).join(" — ");
-        }
-
-        if (isEdit) {
-          Object.assign(p, v);
-          if (cloudState.session && cloudState.space) syncProjectToCloud(p);
-          toast('Fiche chantier mise à jour.');
-        } else {
-          const defaultKind = v.type === 'Route et VRD' ? 'route' : v.type === 'Mine et carrière' ? 'mine' : v.type === 'Ouvrage d’art' ? 'pont' : v.type === 'Réseaux' ? 'reseau' : 'ouvrage';
-          const _preCat = v.sc_buildingType || 'RESIDENTIAL';
-          const _preMod = (BUILDING_ARCH_CATALOG[_preCat] || []).find(x => x.id === v.sc_archModel) || null;
-          if (_preMod && v.type === 'Bâtiment') {
-            v.floors = _preMod.floors;
-            if (v.siteConfig && Array.isArray(v.siteConfig.buildings) && v.siteConfig.buildings[0]) {
-              Object.assign(v.siteConfig.buildings[0], {
-                category: _preCat, archModelId: _preMod.id, archStyle: _preMod.archStyle,
-                roofType: _preMod.roofType, roofColor: _preMod.roofColor, wallColor: _preMod.wallColor, trimColor: _preMod.trimColor,
-                floors: _preMod.floors, width: _preMod.w, depth: _preMod.d
-              });
-            }
-          }
-          const floors = Math.max(1, Math.min(10, Number(v.floors || 1)));
-          const roomNames = String(v.roomsCsv || '').split(',').map(x => x.trim()).filter(Boolean);
-          const _selCat = v.sc_buildingType || 'RESIDENTIAL'; const _selMod = (BUILDING_ARCH_CATALOG[_selCat] || []).find(x => x.id === v.sc_archModel) || null; if (_selMod && v.type === 'Bâtiment') { v.floors = _selMod.floors; } const mainW = _selMod ? _selMod.w : (defaultKind === 'route' || defaultKind === 'pont' ? 28 : 14);
-          const mainD = _selMod ? _selMod.d : (defaultKind === 'route' || defaultKind === 'pont' ? 9 : 10);
-          const cols = Math.max(1, Math.ceil(Math.sqrt(roomNames.length)));
-          const rows = Math.max(1, Math.ceil(roomNames.length / cols));
-          const bPreset = getBuildingPreset((v.siteConfig && v.siteConfig.buildings && v.siteConfig.buildings[0] && v.siteConfig.buildings[0].category) || "RESIDENTIAL");
-          const rooms = roomNames.map((rName, idx) => {
-            const pr = (bPreset.rooms && bPreset.rooms[idx]) || {};
-            const rw = pr.w || Number((mainW / cols * 0.85).toFixed(2));
-            const rd = pr.d || Number((mainD / rows * 0.85).toFixed(2));
-            const dx = pr.dx !== undefined ? pr.dx : Number((-mainW/2 + ((idx % cols) + 0.5) * (mainW / cols)).toFixed(2));
-            const dz = pr.dz !== undefined ? pr.dz : Number((-mainD/2 + (Math.floor(idx / cols) + 0.5) * (mainD / rows)).toFixed(2));
-            return {
-              id: 'rm_' + Date.now() + '_' + idx,
-              name: rName,
-              w: rw,
-              d: rd,
-              dx,
-              dz,
-              desc: `${rName} · ${bPreset.facade || v.name}`
-            };
-          });
-
-          
-// --- BUILD ZONES FROM SITE CONFIG ---
-function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
-  const sc = v && v.siteConfig ? v.siteConfig : null;
-  if (!sc) return baseZones;
-  const out = [];
-  const mainRoomObjs = roomNames.map((rName, idx) => {
-    const w0 = (sc.buildings && sc.buildings[0] && sc.buildings[0].width) || 14;
-    const d0 = (sc.buildings && sc.buildings[0] && sc.buildings[0].depth) || 10;
-    const cols = Math.max(1, Math.ceil(Math.sqrt(roomNames.length)));
-    const rows = Math.max(1, Math.ceil(roomNames.length / cols));
-    return {
-      id: "rm_" + Date.now() + "_" + idx,
-      name: rName,
-      dx: Number((-w0 / 2 + ((idx % cols) + 0.5) * (w0 / cols)).toFixed(2)),
-      dz: Number((-d0 / 2 + (Math.floor(idx / cols) + 0.5) * (d0 / rows)).toFixed(2)),
-      desc: rName + " · " + (v.name || "Chantier")
+      }
+      if (tp === 'Route et VRD') {
+        return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">' +
+          '<div class="font-bold text-slate-800">2. Paramètres Voirie, Carrefours &amp; Ponts</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
+            inputField('sc_roadLength', 'Linéaire route (m)', 60, 'number', 'min="5" step="1"') +
+            inputField('sc_roadWidth', 'Largeur chaussée (m)', 7, 'number', 'min="2" step="0.5"') +
+            selectField('sc_roadSurface', 'Revêtement', [{ v: 'ASPHALT', t: 'Enrobé bitumineux' }, { v: 'CONCRETE', t: 'Béton armé' }, { v: 'LATERITE', t: 'Latérite compactée' }, { v: 'PAVING', t: 'Pavés autobloquants' }], 'ASPHALT') +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            selectField('sc_intersectionType', 'Carrefour / Rond-point', [{ v: 'NONE', t: 'Aucun carrefour' }, { v: 'ROUNDABOUT', t: 'Rond-point giratoire' }, { v: 'CROSS', t: 'Carrefour en croix (+)' }, { v: 'T_JUNCTION', t: 'Carrefour en T' }], 'NONE') +
+            selectField('sc_bridgeType', 'Ouvrage de franchissement', [{ v: 'NONE', t: 'Aucun pont' }, { v: 'BEAM', t: 'Pont à poutres béton' }, { v: 'BOX_CULVERT', t: 'Dalot cadre hydraulique' }, { v: 'ARCH', t: 'Pont en arc' }], 'NONE') +
+          '</div>' +
+        '</div>';
+      }
+      if (tp === 'Mine et carrière') {
+        return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">' +
+          '<div class="font-bold text-slate-800">2. Paramètres Exploitation Minière &amp; Carrière</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
+            inputField('sc_mineral', 'Substance / Minerai', 'Bauxite / Granulat') +
+            inputField('sc_pitWidth', 'Longueur fosse (m)', 36, 'number', 'min="10"') +
+            inputField('sc_pitBenches', 'Nombre de gradins', 4, 'number', 'min="1" max="15"') +
+          '</div>' +
+        '</div>';
+      }
+      if (tp === 'Ouvrage d’art') {
+        return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">' +
+          '<div class="font-bold text-slate-800">2. Paramètres Ouvrage d\x27Art</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
+            inputField('sc_bridgeSpan', 'Portée totale (m)', 32, 'number', 'min="5"') +
+            inputField('sc_bridgeDeckW', 'Largeur tablier (m)', 10, 'number', 'min="3"') +
+            inputField('sc_bridgePiers', 'Nombre de travées', 3, 'number', 'min="1" max="12"') +
+          '</div>' +
+        '</div>';
+      }
+      return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">' +
+        '<div class="font-bold text-slate-800">2. Paramètres Réseaux VRD (Eau / Élec / Assainissement)</div>' +
+        '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
+          selectField('sc_netType', 'Nature du réseau', [{ v: 'AEP', t: 'Adduction Eau Potable' }, { v: 'ASSAINISSEMENT', t: 'Assainissement / Caniveau' }, { v: 'HTA_BT', t: 'Électricité HTA / BT' }, { v: 'FIBRE', t: 'Télécom / Fibre optique' }], 'AEP') +
+          inputField('sc_netLength', 'Linéaire (m)', 45, 'number', 'min="5"') +
+          inputField('sc_netNodes', 'Regards / Postes', 4, 'number', 'min="1" max="30"') +
+        '</div>' +
+      '</div>';
     };
-  });
 
-  if (sc.includeBuildings !== false && Array.isArray(sc.buildings) && sc.buildings.length > 0) {
-    sc.buildings.forEach((b, idx) => {
-      out.push({
-        id: b.id || ("zn_b_" + Date.now() + "_" + idx),
-        name: b.name || ("Bâtiment " + (idx + 1)),
-        kind: "ouvrage",
-        category: b.category || "RESIDENTIAL",
-        archModelId: b.archModelId,
-        archStyle: b.archStyle,
-        roofType: b.roofType,
-        roofColor: b.roofColor,
-        wallColor: b.wallColor,
-        trimColor: b.trimColor,
-        floors: Math.max(1, Number(b.floors) || floors || 1),
-        x: Number(b.x) || 0,
-        z: Number(b.z) || 0,
-        w: Math.max(2, Number(b.width) || 12),
-        d: Math.max(2, Number(b.depth) || 9),
-        rotationDeg: Number(b.rotationDeg) || 0,
-        rooms: idx === 0 ? mainRoomObjs : []
-      });
+    const formBody =
+      '<div class="space-y-3">' +
+        '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">' +
+          '<div class="font-bold text-slate-800">1. Identification &amp; Maîtrise d\x27ouvrage</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            inputField('name', 'Nom du projet', p.name) +
+            selectField('type', 'Catégorie de chantier', PROJECT_TYPES, p.type) +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+            inputField('client', 'Maître d\x27ouvrage', p.client) +
+            inputField('country', 'Pays', p.country || 'Guinée') +
+            inputField('location', 'Ville / Zone', p.location || 'Conakry') +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            inputField('budget', 'Budget prévisionnel (GNF)', p.budget, 'number', 'min="0"') +
+            selectField('status', 'Statut du chantier', ['En préparation', 'Actif', 'Suspendu', 'Terminé', 'Archivé'], p.status) +
+          '</div>' +
+        '</div>' +
+
+        (isEdit ? '' : '<div id="dedicatedTypeForm">' + renderTechSection(p.type) + '</div>') +
+
+        (isEdit ? '' :
+          '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">' +
+            '<div class="font-bold text-slate-800">3. Implantation sur le terrain &amp; Foncier</div>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">' +
+              inputField('sc_lotissement', 'Lotissement', '') +
+              inputField('sc_parcelNumber', 'N° Parcelle', '') +
+              inputField('sc_posX', 'Position X (m)', 0, 'number', 'step="0.5"') +
+              inputField('sc_posZ', 'Position Z (m)', 0, 'number', 'step="0.5"') +
+              inputField('sc_rotDeg', 'Orientation (°)', 0, 'number', 'step="5"') +
+            '</div>' +
+          '</div>' +
+          '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap gap-4 text-xs font-semibold text-slate-700">' +
+            '<label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="withBaseVie" checked class="rounded border-slate-300"> 4. Inclure Base vie de chantier</label>' +
+            '<label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="withLogistique" checked class="rounded border-slate-300"> Inclure Zone Logistique &amp; Stock</label>' +
+          '</div>'
+        ) +
+      '</div>';
+
+    showModal(isEdit ? 'Modifier le chantier' : 'Nouveau chantier détaillé', formBody, (v) => {
+      if (!String(v.name || '').trim()) { toast('Veuillez saisir un nom de projet.', 'error'); return false; }
+      const refFonciere = [v.sc_lotissement && ('Lot. ' + v.sc_lotissement), v.sc_parcelNumber && ('Parcelle ' + v.sc_parcelNumber)].filter(Boolean).join(', ');
+      if (refFonciere) v.location = [v.location, refFonciere].filter(Boolean).join(' — ');
+
+      if (isEdit) {
+        Object.assign(p, v);
+        if (cloudState.session && cloudState.space) syncProjectToCloud(p);
+        toast('Fiche chantier mise à jour.');
+        return true;
+      }
+
+      const posX = Number(v.sc_posX) || 0;
+      const posZ = Number(v.sc_posZ) || 0;
+      const rotDeg = Number(v.sc_rotDeg) || 0;
+      const zones = [];
+      let matCfg = { roofType: '4_pentes', wallColor: '#f8fafc', roofColor: '#1e3a8a', trimColor: '#991b1b', roadSurface: 'enrobe', envType: 'vert', showGrid: true };
+
+      if (v.type === 'Bâtiment') {
+        const cat = v.sc_buildingType || 'RESIDENTIAL';
+        const list = (typeof BUILDING_ARCH_CATALOG !== 'undefined' && BUILDING_ARCH_CATALOG[cat]) || [];
+        const mod = list.find(x => x.id === v.sc_archModel) || list[0] || {};
+        const fl = Math.max(1, Math.min(20, Number(v.floors) || mod.floors || 1));
+        const bw = Math.max(3, Number(v.sc_buildingWidth) || mod.w || 14);
+        const bd = Math.max(3, Number(v.sc_buildingDepth) || mod.d || 11);
+        const rType = v.sc_roofType || mod.roofType || '4_pentes';
+        const rNames = String(v.roomsCsv || '').split(',').map(x => x.trim()).filter(Boolean);
+        const cols = Math.max(1, Math.ceil(Math.sqrt(rNames.length || 1)));
+        const rows = Math.max(1, Math.ceil((rNames.length || 1) / cols));
+        const rooms = rNames.map((rn, idx) => ({
+          id: 'rm_' + Date.now() + '_' + idx,
+          name: rn,
+          dx: Number((-bw / 2 + ((idx % cols) + 0.5) * (bw / cols)).toFixed(2)),
+          dz: Number((-bd / 2 + (Math.floor(idx / cols) + 0.5) * (bd / rows)).toFixed(2)),
+          desc: rn + ' · ' + v.name
+        }));
+        matCfg = { ...matCfg, roofType: rType, wallColor: mod.wallColor || '#f8fafc', roofColor: mod.roofColor || '#1e3a8a', trimColor: mod.trimColor || '#991b1b' };
+        zones.push({
+          id: 'zn1_' + Date.now(), name: v.name, kind: 'ouvrage', category: cat,
+          archModelId: mod.id, archStyle: mod.archStyle || (fl >= 2 ? 'modern_prestige' : 'classic'),
+          roofType: rType, roofColor: matCfg.roofColor, wallColor: matCfg.wallColor, trimColor: matCfg.trimColor,
+          floors: fl, x: posX, z: posZ, w: bw, d: bd, rotationDeg: rotDeg, rooms
+        });
+      } else if (v.type === 'Route et VRD') {
+        const len = Math.max(10, Number(v.sc_roadLength) || 60);
+        const wid = Math.max(3, Number(v.sc_roadWidth) || 7);
+        zones.push({
+          id: 'zn_rd_' + Date.now(), name: v.name, kind: 'route', floors: 1,
+          x: posX, z: posZ, w: Math.min(80, len), d: wid, roadLength: len, roadWidth: wid,
+          surface: v.sc_roadSurface || 'ASPHALT', rotationDeg: rotDeg,
+          intersectionType: v.sc_intersectionType || 'NONE', intersectionCount: v.sc_intersectionType && v.sc_intersectionType !== 'NONE' ? 1 : 0,
+          hasBridge: v.sc_bridgeType && v.sc_bridgeType !== 'NONE', bridgeType: v.sc_bridgeType || 'BEAM', bridgeCount: v.sc_bridgeType && v.sc_bridgeType !== 'NONE' ? 1 : 0,
+          rooms: []
+        });
+      } else if (v.type === 'Mine et carrière') {
+        const pw = Math.max(12, Number(v.sc_pitWidth) || 36);
+        zones.push({ id: 'zn_mn_' + Date.now(), name: v.name, kind: 'mine', floors: 1, x: posX, z: posZ, w: pw, d: pw * 0.7, benches: Number(v.sc_pitBenches) || 4, rotationDeg: rotDeg, rooms: [] });
+      } else if (v.type === 'Ouvrage d’art') {
+        const sp = Math.max(8, Number(v.sc_bridgeSpan) || 32);
+        const dw = Math.max(4, Number(v.sc_bridgeDeckW) || 10);
+        zones.push({ id: 'zn_oa_' + Date.now(), name: v.name, kind: 'pont', floors: 1, x: posX, z: posZ, w: sp, d: dw, spans: Number(v.sc_bridgePiers) || 3, rotationDeg: rotDeg, rooms: [] });
+      } else {
+        const nl = Math.max(10, Number(v.sc_netLength) || 45);
+        zones.push({ id: 'zn_net_' + Date.now(), name: v.name, kind: 'reseau', floors: 1, x: posX, z: posZ, w: nl, d: 3, networkType: v.sc_netType || 'AEP', nodes: Number(v.sc_netNodes) || 4, rotationDeg: rotDeg, rooms: [] });
+      }
+
+      if (document.querySelector('#modalForm [name="withBaseVie"]')?.checked) {
+        zones.push({ id: 'zn_bv_' + Date.now(), name: 'Base vie', kind: 'base_vie', x: posX - 14, z: posZ + 12, w: 10, d: 6, rooms: [{ id: 'rm_bv_' + Date.now(), name: 'Bureau de chantier', dx: -2, dz: 0, desc: 'Direction & plans' }] });
+      }
+      if (document.querySelector('#modalForm [name="withLogistique"]')?.checked) {
+        zones.push({ id: 'zn_lg_' + Date.now(), name: 'Logistique & Stock', kind: 'logistique', x: posX + 14, z: posZ + 12, w: 10, d: 6, rooms: [] });
+      }
+
+      const newProj = {
+        id: 'prj_' + Date.now(),
+        code: v.code || ('C360-00' + (getCompany().projects.length + 1)),
+        name: v.name.trim(),
+        type: v.type,
+        client: v.client || 'Maître d\x27ouvrage',
+        country: v.country || 'Guinée',
+        location: v.location || 'Conakry',
+        budget: Number(v.budget) || 350000000,
+        status: v.status || 'Actif',
+        materials: matCfg,
+        zones,
+        tasks: [
+          { id: 't1_' + Date.now(), name: 'Terrassement & plateforme', stage: 'terrassement', progress: 100, cost: Math.round((Number(v.budget) || 350000000) * 0.12), zoneId: zones[0].id },
+          { id: 't2_' + Date.now(), name: 'Fondations & infrastructure', stage: 'fondations', progress: 100, cost: Math.round((Number(v.budget) || 350000000) * 0.22), zoneId: zones[0].id },
+          { id: 't3_' + Date.now(), name: 'Élévation & structure principale', stage: 'gros_oeuvre', progress: 100, cost: Math.round((Number(v.budget) || 350000000) * 0.34), zoneId: zones[0].id },
+          { id: 't4_' + Date.now(), name: 'Toiture, charpente & couverture', stage: 'toiture', progress: 100, cost: Math.round((Number(v.budget) || 350000000) * 0.16), zoneId: zones[0].id },
+          { id: 't5_' + Date.now(), name: 'Second œuvre, réseaux & finitions', stage: 'second_oeuvre', progress: 100, cost: Math.round((Number(v.budget) || 350000000) * 0.16), zoneId: zones[0].id }
+        ],
+        pins: [],
+        workers: [],
+        equipment: []
+      };
+
+      getCompany().projects.push(newProj);
+      appState.projectIdx = getCompany().projects.length - 1;
+      appState.selectedZoneId = null;
+      appState.selectedRoomId = null;
+      saveState();
+      renderAll();
+      toast('Nouveau chantier créé avec sa maquette 3D sur mesure.');
+      if (cloudState.session && cloudState.space) syncProjectToCloud(newProj);
+      return true;
     });
-  } else if (sc.includeBuildings === false) {
-    // Aucun bâtiment ajouté si décoché
-  } else {
-    out.push(...baseZones);
-  }
 
-  if (sc.includeRoads === true && Array.isArray(sc.roads) && sc.roads.length > 0) {
-    sc.roads.forEach((r, idx) => {
-      const rot = Number(r.rotationDeg) || 0;
-      const isRotated = Math.abs(Math.sin((rot * Math.PI) / 180)) > 0.5;
-      const len = Math.max(5, Number(r.length) || 60);
-      const wid = Math.max(2, Number(r.width) || 7);
-      out.push({
-        id: r.id || ("zn_r_" + Date.now() + "_" + idx),
-        name: r.name || ("Route " + (idx + 1)),
-        kind: "route",
-        floors: 1,
-        x: Number(r.x) || 0,
-        z: Number(r.z) || 0,
-        w: isRotated ? wid : Math.min(80, len),
-        d: isRotated ? Math.min(80, len) : wid,
-        roadLength: len,
-        roadWidth: wid,
-        surface: r.surface || "ASPHALT",
-        rotationDeg: rot,
-        hasBridge: Boolean(r.hasBridge),
-        bridgeCount: Number(r.bridgeCount) || 0,
-        bridgeType: r.bridgeType || "BEAM",
-        bridgeCrossing: r.bridgeCrossing || "",
-        intersectionType: r.intersectionType || "NONE",
-        intersectionCount: Number(r.intersectionCount) || 0,
-        rooms: []
-      });
-    });
-  }
-
-  if (Array.isArray(sc.otherComponents) && sc.otherComponents.length > 0) {
-    sc.otherComponents.forEach((c, idx) => {
-      out.push({
-        id: c.id || ("zn_c_" + Date.now() + "_" + idx),
-        name: c.label || ("Composant " + (idx + 1)),
-        kind: c.kind === "DRAINAGE" ? "reseau" : (c.kind === "YARD" ? "logistique" : "ouvrage"),
-        floors: 1,
-        x: Number(c.x) || 0,
-        z: Number(c.z) || 10,
-        w: Math.max(1, Number(c.width) || 16),
-        d: Math.max(0.5, Number(c.depth) || 2),
-        rooms: []
-      });
-    });
-  }
-
-  if (out.length === 0 && sc.includeBuildings === false && sc.includeRoads !== true) {
-    out.push({
-      id: "zn_parcel_" + Date.now(),
-      name: (sc.parcelNumber ? "Parcelle " + sc.parcelNumber : (v.name || "Emprise chantier")),
-      kind: "logistique",
-      floors: 1,
-      x: 0,
-      z: 0,
-      w: Math.max(5, Number(sc.parcelWidth) || 30),
-      d: Math.max(5, Number(sc.parcelDepth) || 20),
-      rooms: []
-    });
-  }
-
-  return out;
-}
-
-          const mainZoneName = v.name || 'Ouvrage principal';
-          const zones = [{ id: 'zn1_' + Date.now(), name: mainZoneName, kind: defaultKind, category: _selCat, archModelId: _selMod?.id, archStyle: _selMod?.archStyle, roofType: _selMod?.roofType, roofColor: _selMod?.roofColor, wallColor: _selMod?.wallColor, trimColor: _selMod?.trimColor, floors, x: 0, z: 0, w: mainW, d: mainD, rooms }];
-          if (document.querySelector('#modalForm [name="withBaseVie"]')?.checked) {
-            zones.push({ id: 'zn_bv_' + Date.now(), name: 'Base vie', kind: 'base_vie', x: -12, z: 12, w: 11, d: 7, rooms: [{ id: 'rm_bv_' + Date.now(), name: 'Bureau de chantier', dx: -2.5, dz: 0, desc: 'Direction & plans' }] });
-          }
-          if (document.querySelector('#modalForm [name="withLogistique"]')?.checked) {
-            zones.push({ id: 'zn_lg_' + Date.now(), name: 'Logistique & Stock', kind: 'logistique', x: 12, z: 12, w: 11, d: 7, rooms: [] });
-          }
-
-          getCompany().projects.push({
-            siteConfig: v.siteConfig,
-            ...v, id: 'p_' + Date.now(), floors, startDate: TODAY_ISO, endDate: '2027-06-30',
-            zones,
-            tasks: buildDefaultTasksForType(v.type, mainZoneName),
-            pins: [], personnel: [], equipment: [], finances: [], stocks: [], quality: []
-          });
-          appState.projectIdx = getCompany().projects.length - 1;
-          appState.selectedZoneId = null; appState.selectedRoomId = null;
-          toast('Chantier détaillé créé avec maquette 3D sur mesure.');
-          if (cloudState.session && cloudState.space) syncProjectToCloud(getProject());
-        }
-      });
-
-    
-    const bindArch20 = () => {
+    // Liaison dynamique immédiate des listes déroulantes
+    setTimeout(() => {
       const f = document.getElementById('modalForm');
       if (!f) return;
-      const tSel = f.querySelector('[name="sc_buildingType"]');
-      const mSel = f.querySelector('[name="sc_archModel"]');
-      if (!tSel || !mSel) return;
-      tSel.onchange = () => {
-        const list = BUILDING_ARCH_CATALOG[tSel.value] || BUILDING_ARCH_CATALOG.RESIDENTIAL;
-        mSel.innerHTML = list.map(m => '<option value="' + m.id + '">' + m.label + '</option>').join('');
-        mSel.onchange();
+      const bindArchSelectors = () => {
+        const bType = f.querySelector('[name="sc_buildingType"]');
+        const bMod = f.querySelector('[name="sc_archModel"]');
+        if (!bType || !bMod) return;
+        bType.onchange = () => {
+          const list = (typeof BUILDING_ARCH_CATALOG !== 'undefined' && BUILDING_ARCH_CATALOG[bType.value]) || [];
+          bMod.innerHTML = list.map(m => '<option value="' + m.id + '">' + m.label + '</option>').join('');
+          bMod.onchange();
+        };
+        bMod.onchange = () => {
+          const list = (typeof BUILDING_ARCH_CATALOG !== 'undefined' && BUILDING_ARCH_CATALOG[bType.value]) || [];
+          const m = list.find(x => x.id === bMod.value) || list[0];
+          if (!m) return;
+          const setV = (nm, val) => { const el = f.querySelector('[name="' + nm + '"]'); if (el) el.value = val; };
+          setV('floors', m.floors);
+          setV('sc_buildingWidth', m.w);
+          setV('sc_buildingDepth', m.d);
+          setV('sc_roofType', m.roofType);
+          setV('roomsCsv', (m.rooms || []).join(', '));
+        };
       };
-      mSel.onchange = () => {
-        const list = BUILDING_ARCH_CATALOG[tSel.value] || BUILDING_ARCH_CATALOG.RESIDENTIAL;
-        const m = list.find(x => x.id === mSel.value) || list[0];
-        if (!m) return;
-        const set = (n, val) => { const el = f.querySelector('[name="' + n + '"]'); if (el) el.value = val; };
-        set('floors', m.floors);
-        set('roomsCsv', (m.rooms || []).join(', '));
-      };
-    };
-    bindArch20();
-
-    if (!isEdit) {
-      setTimeout(() => {
-        const typeSel = document.querySelector('#modalForm [name="type"]');
-        const subWrap = document.getElementById('subtypeWrap');
-        const floorsIn = document.querySelector('#modalForm [name="floors"]');
-        const roomsIn = document.querySelector('#modalForm [name="roomsCsv"]');
-        const syncSub = () => {
-          const list = SUBTYPES_BY_TYPE[typeSel.value] || SUBTYPES_BY_TYPE['Bâtiment'];
-          subWrap.innerHTML = selectField('subtype', 'Modèle / Architecture détaillée', list.map(x => ({ v: x.id, t: x.label })), list[0].id);
-          const subSel = subWrap.querySelector('select');
-          const applyMeta = () => {
-            const meta = list.find(x => x.id === subSel.value) || list[0];
-            if (floorsIn) floorsIn.value = meta.floors;
-            if (roomsIn) roomsIn.value = meta.defaultRooms.join(', ');
-          };
-          subSel.onchange = applyMeta;
-          applyMeta();
+      bindArchSelectors();
+      const catSel = f.querySelector('[name="type"]');
+      const wrap = document.getElementById('dedicatedTypeForm');
+      if (catSel && wrap) {
+        catSel.onchange = () => {
+          wrap.innerHTML = renderTechSection(catSel.value);
+          bindArchSelectors();
         };
-                const syncDedicated = () => {
-          const box = document.getElementById('dedicatedTypeForm');
-          if (!box || !typeSel) return;
-          const sc = (p && p.siteConfig) || {};
-          if (typeSel.value === 'Route et VRD') {
-            box.innerHTML = renderRouteForm((sc.roads && sc.roads[0]) || {});
-          } else if (typeSel.value === 'Bâtiment') {
-            box.innerHTML = renderBuildingForm(sc, p);
-          } else if (typeSel.value === 'Mine et carrière') {
-            box.innerHTML = renderMineForm(sc.mineConfig || {});
-          } else if (typeSel.value === 'Ouvrage d’art') {
-            box.innerHTML = renderStructureForm(sc.structureConfig || {});
-          } else if (typeSel.value === 'Réseaux') {
-            box.innerHTML = renderNetworkForm(sc.networkConfig || {});
-          } else {
-            box.innerHTML = '';
-          }
-        };
-        const wireBuildingPreset = () => {
-          const bTypeSel = document.querySelector("[name=\"sc_buildingType\"]");
-          const roomsInp = document.querySelector("[name=\"roomsCsv\"]");
-          if (!bTypeSel || !roomsInp) return;
-          const applyPresetRooms = () => {
-            const preset = getBuildingPreset(bTypeSel.value);
-            if (!roomsInp.dataset.userEdited || !roomsInp.value.trim()) {
-              roomsInp.value = preset.rooms.map(r => r.name).join(", ");
-            }
-          };
-          roomsInp.addEventListener("input", () => { roomsInp.dataset.userEdited = "1"; });
-          bTypeSel.onchange = applyPresetRooms;
-          if (!roomsInp.value.trim()) applyPresetRooms();
-        };
-        if (typeSel) {
-          typeSel.onchange = () => { syncSub(); syncDedicated(); wireBuildingPreset(); };
-          syncDedicated();
-          wireBuildingPreset();
-        }
-      }, 20);
-    } else {
-      setTimeout(() => {
-        const aBtn = document.getElementById('btnArchiveInModal');
-        const dBtn = document.getElementById('btnDeleteInModal');
-        if (aBtn) aBtn.onclick = () => { document.getElementById('modalClose').click(); archiveProjectByIndex(appState.projectIdx); };
-        if (dBtn) dBtn.onclick = () => { document.getElementById('modalClose').click(); deleteProjectByIndex(appState.projectIdx); };
-      }, 20);
-    }
+      }
+    }, 10);
   }
 
   function openMaterialsModal() {
