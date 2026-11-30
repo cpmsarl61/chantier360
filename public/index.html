@@ -1380,6 +1380,123 @@
       }
     }
 
+    // --- MODERN MULTI-STORY FACADE (BALCONIES, COLUMNS, ATRIUM, GATE) ---
+    if (floors >= 2 && builtH >= 2.6) {
+      const glassRailMat = bimMat({ color: 0x64748b, transparent: true, opacity: 0.48, metalness: 0.35, roughness: 0.15 });
+      const slabEdgeMat = bimMat({ color: 0x64748b, roughness: 0.65 });
+      const colWhiteMat = bimMat({ color: 0xf8fafc, roughness: 0.35, metalness: 0.08 });
+      const capRedMat = bimMat({ color: 0x991b1b, roughness: 0.45 });
+      const mullionMat = bimMat({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+      const bayW = w * 0.38;
+      const leftBayX = -w * 0.25;
+      const rightBayX = w * 0.25;
+      const frontZ = d / 2;
+
+      // 1. Deux colonnes cylindriques monumentales toute hauteur sur la travée gauche
+      [leftBayX - bayW * 0.48, leftBayX + bayW * 0.48].forEach(cx => {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, builtH, 20), colWhiteMat);
+        shaft.position.set(cx, 0.58 + builtH / 2, frontZ + 0.52);
+        shaft.castShadow = true;
+        const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.18, 20), capRedMat);
+        capRing.position.set(cx, 0.58 + builtH - 0.12, frontZ + 0.52);
+        const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.32, 0.68), colWhiteMat);
+        basePlinth.position.set(cx, 0.74, frontZ + 0.52);
+        group.add(shaft, capRing, basePlinth);
+      });
+
+      // 2. Verrière verticale centrale (cage d'escalier vitrée toute hauteur)
+      const atriumW = Math.max(0.85, w * 0.11);
+      const atriumGlass = new THREE.Mesh(new THREE.BoxGeometry(atriumW, builtH - 0.2, 0.26), glassMat);
+      atriumGlass.position.set(0, 0.58 + builtH / 2, frontZ + 0.04);
+      const atriumFrame = new THREE.Mesh(new THREE.BoxGeometry(atriumW + 0.16, builtH - 0.1, 0.16), mullionMat);
+      atriumFrame.position.set(0, 0.58 + builtH / 2, frontZ - 0.02);
+      group.add(atriumFrame, atriumGlass);
+
+      // 3. Balcons par étage : courbes vitrés à gauche + rectangulaires vitrés à droite
+      for (let fl = 1; fl < floors; fl++) {
+        const yBalc = 0.58 + fl * floorH;
+        if (yBalc > 0.58 + builtH - 0.3) break;
+
+        // Balcon courbe gauche (demi-cylindre + garde-corps verre)
+        const curveR = bayW * 0.46;
+        const cSlab = new THREE.Mesh(new THREE.CylinderGeometry(curveR, curveR, 0.24, 24, 1, false, -Math.PI / 2, Math.PI), slabEdgeMat);
+        cSlab.position.set(leftBayX, yBalc, frontZ + 0.05);
+        cSlab.castShadow = true;
+        const cRail = new THREE.Mesh(new THREE.CylinderGeometry(curveR - 0.03, curveR - 0.03, 0.85, 24, 1, true, -Math.PI / 2, Math.PI), glassRailMat);
+        cRail.position.set(leftBayX, yBalc + 0.54, frontZ + 0.05);
+        group.add(cSlab, cRail);
+
+        // Balcon rectangulaire droit + garde-corps verre + bandeau
+        const rSlab = new THREE.Mesh(new THREE.BoxGeometry(bayW * 0.96, 0.24, 1.05), slabEdgeMat);
+        rSlab.position.set(rightBayX, yBalc, frontZ + 0.48);
+        rSlab.castShadow = true;
+        const rRailFront = new THREE.Mesh(new THREE.BoxGeometry(bayW * 0.94, 0.85, 0.06), glassRailMat);
+        rRailFront.position.set(rightBayX, yBalc + 0.54, frontZ + 0.96);
+        const rRailL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 1.0), glassRailMat);
+        rRailL.position.set(rightBayX - bayW * 0.46, yBalc + 0.54, frontZ + 0.48);
+        const rRailR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 1.0), glassRailMat);
+        rRailR.position.set(rightBayX + bayW * 0.46, yBalc + 0.54, frontZ + 0.48);
+        group.add(rSlab, rRailFront, rRailL, rRailR);
+      }
+
+      // 4. Corniche moulurée supérieure & fronton
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, 0.34, d + 0.85), colWhiteMat);
+      crown.position.set(0, 0.58 + builtH + 0.12, 0.18);
+      crown.castShadow = true;
+      group.add(crown);
+
+      // 5. Clôture périphérique moderne & Porche d'entrée avec portail vitré (en mode Extérieur)
+      if (appState.viewMode === 'ext') {
+        const fenceZ = frontZ + 3.4;
+        const wallFenceMat = bimMat({ color: 0x94a3b8, roughness: 0.85 });
+        const gateBlackMat = bimMat({ color: 0x0f172a, metalness: 0.6, roughness: 0.35 });
+        const gateGlassMat = bimMat({ color: 0xcbd5e1, transparent: true, opacity: 0.72, roughness: 0.2 });
+        const porcheRoofMat = bimMat({ color: 0x1e3a8a, roughness: 0.35, metalness: 0.55 });
+
+        // Murs de clôture gauche et droite avec piliers bordeaux
+        [-w * 0.36, w * 0.36].forEach(fx => {
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, 1.75, 0.22), wallFenceMat);
+          panel.position.set(fx, 0.88, fenceZ);
+          panel.castShadow = true;
+          const topTrim = new THREE.Mesh(new THREE.BoxGeometry(w * 0.30, 0.14, 0.28), capRedMat);
+          topTrim.position.set(fx, 1.82, fenceZ);
+          group.add(panel, topTrim);
+        });
+        [-w * 0.5, -w * 0.21, w * 0.21, w * 0.5].forEach(px => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.05, 0.36), capRedMat);
+          pillar.position.set(px, 1.02, fenceZ);
+          pillar.castShadow = true;
+          group.add(pillar);
+        });
+
+        // Portail central noir & verre + Porche couvert 4 pentes bleu nuit
+        const gateW = Math.max(2.8, w * 0.34);
+        const gateLeaf = new THREE.Mesh(new THREE.BoxGeometry(gateW, 1.95, 0.12), gateBlackMat);
+        gateLeaf.position.set(0, 0.98, fenceZ);
+        group.add(gateLeaf);
+        [-gateW * 0.24, gateW * 0.24].forEach(gx => {
+          [0.55, 1.05, 1.55].forEach(gy => {
+            const pane = new THREE.Mesh(new THREE.BoxGeometry(gateW * 0.36, 0.34, 0.15), gateGlassMat);
+            pane.position.set(gx, gy, fenceZ);
+            group.add(pane);
+          });
+        });
+
+        // Toiture 4 pentes du porche d'entrée
+        const porcheW = gateW + 1.4, porcheD = 2.2, porcheH = 0.75;
+        const pRad = Math.hypot(porcheW / 2, porcheD / 2);
+        const pCone = new THREE.ConeGeometry(pRad, porcheH, 4);
+        pCone.rotateY(Math.PI / 4);
+        const porcheRoof = new THREE.Mesh(pCone, porcheRoofMat);
+        porcheRoof.scale.set(porcheW / (Math.SQRT2 * pRad), 1, porcheD / (Math.SQRT2 * pRad));
+        porcheRoof.position.set(0, 2.25 + porcheH / 2, fenceZ);
+        porcheRoof.castShadow = true;
+        const porcheCornice = new THREE.Mesh(new THREE.BoxGeometry(porcheW, 0.18, porcheD), colWhiteMat);
+        porcheCornice.position.set(0, 2.18, fenceZ);
+        group.add(porcheCornice, porcheRoof);
+      }
+    }
+
     // Bandeau de couronnement, bandeaux d'étage, porte détaillée, auvent, climatisation, EP & allée
     if (builtH >= 2.2) {
       const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.34, 0.22, d + 0.34), frameMat);
