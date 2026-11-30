@@ -165,7 +165,7 @@
             </button>
             <button id="btnImportBIM" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importer .GLB/.GLTF
-            </button>
+            </button> <button type="button" onclick="openArchitectureAndPlanModal('plan')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm">Plan &amp; Tâches</button> <button type="button" onclick="openArchitectureAndPlanModal('plan'); setTimeout(() => { const b = document.getElementById('btnPdfPlanExport'); if (b) b.click(); }, 120);" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 shadow-sm">PDF Plan</button>
             <input id="bimFileInput" type="file" accept=".glb,.gltf" class="hidden" />
           </div>
         </div>
