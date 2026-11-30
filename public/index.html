@@ -1441,10 +1441,11 @@
     // Stage 4: Toiture selon matsCfg.roofType (2_pentes, 4_pentes, metallique, terrasse)
     if (st.toiture >= 15 && (appState.viewMode === 'ext' || appState.viewMode === 'xray')) {
       const roofY = 0.58 + totalWallH;
-      const rType = String(matsCfg.roofType || '2_pentes').toLowerCase();
+      const rType = String(zone.roofType || matsCfg.roofType || '2_pentes').toLowerCase();
+      const activeRoofColor = zone.roofColor ? new THREE.Color(zone.roofColor).getHex() : roofColorNum;
       const isXrayR = appState.viewMode === 'xray';
       const isMetal = rType === 'metallique';
-      const roofMat = bimMat({ map: (isMetal || rType === '2_pentes') ? TEX.corrugated : null, color: roofColorNum, roughness: isMetal ? 0.35 : 0.65, metalness: isMetal ? 0.6 : 0.15, transparent: isXrayR, opacity: isXrayR ? 0.28 : 1, side: THREE.DoubleSide }, zn);
+      const roofMat = bimMat({ map: (isMetal || rType === '2_pentes') ? TEX.corrugated : null, color: activeRoofColor, roughness: isMetal ? 0.35 : 0.65, metalness: isMetal ? 0.6 : 0.15, transparent: isXrayR, opacity: isXrayR ? 0.28 : 1, side: THREE.DoubleSide }, zn);
       const trussMat = bimMat({ color: isMetal ? 0x334155 : 0x78350f, metalness: isMetal ? 0.55 : 0.1 });
       const ov = 0.45;
       if (rType === 'terrasse') {
@@ -3653,7 +3654,27 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
       ], m.networkType || 'aep') +
       `<label class="flex flex-col gap-1 text-xs font-semibold text-slate-700">Couleur conduites / fourreaux<input name="pipeColor" type="color" value="${esc(m.pipeColor || '#0284c7')}" class="h-10 w-full rounded-xl border border-slate-300 cursor-pointer"></label>`;
     } else {
-      fields = selectField('roofType', 'Type de charpente / toiture', [
+      fields = (() => {
+        const bZones = (project.zones || []).filter(z => z.kind === 'ouvrage');
+        const roofOpts = [
+          { v: '1_pente', t: '1 pente (Monopente)' },
+          { v: '2_pentes', t: '2 pentes (Classique)' },
+          { v: '3_pentes', t: '3 pentes (Croupe simple)' },
+          { v: '4_pentes', t: '4 pentes (Pavillon)' },
+          { v: 'multi_pentes', t: 'Multi-pentes (Toit croisé)' },
+          { v: 'mansart', t: 'Mansart (Double pente brisée)' },
+          { v: 'metallique', t: 'Charpente métallique (Bac acier)' },
+          { v: 'terrasse', t: 'Toiture terrasse (Moderne)' }
+        ];
+        if (!bZones.length) return selectField('roofType', 'Type de charpente / toiture', roofOpts, m.roofType || '2_pentes');
+        return '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"><div class="text-xs font-bold text-slate-700">Toiture par bâtiment (' + bZones.length + ')</div>' +
+          bZones.map((bz, idx) =>
+            '<div class="grid grid-cols-3 gap-2 items-end">' +
+              '<div class="col-span-2">' + selectField('zRoofType_' + idx, (bz.name || ('Bâtiment ' + (idx + 1))), roofOpts, bz.roofType || m.roofType || '2_pentes') + '</div>' +
+              '<label class="flex flex-col gap-1 text-xs font-semibold text-slate-700">Couleur<input name="zRoofColor_' + idx + '" type="color" value="' + esc(bz.roofColor || m.roofColor || '#0f766e') + '" class="h-9 w-full rounded-xl border border-slate-300 cursor-pointer"></label>' +
+            '</div>'
+          ).join('') + '</div>';
+      })() + // selectField('roofType', 'Type de charpente / toiture', [
         { v: '1_pente', t: 'Toiture 1 pente (Monopente)' },
         { v: '2_pentes', t: 'Toiture 2 pentes (Classique)' },
         { v: '3_pentes', t: 'Toiture 3 pentes (Croupe simple)' },
@@ -3689,6 +3710,10 @@ function buildZonesFromSiteConfig(v, baseZones, floors, roomNames) {
     showModal('Matériaux, Architecture & Environnement 3D · ' + project.type, fields + envFieldsHtml, v => {
       v.showGrid = !!document.querySelector('#modalForm [name="showGrid"]')?.checked;
       project.materials = { ...m, ...v };
+      (project.zones || []).filter(z => z.kind === 'ouvrage').forEach((bz, idx) => {
+        if (v['zRoofType_' + idx]) bz.roofType = v['zRoofType_' + idx];
+        if (v['zRoofColor_' + idx]) bz.roofColor = v['zRoofColor_' + idx];
+      });
       toast('Matériaux, environnement et sol appliqués à la maquette 3D !');
     });
     setTimeout(() => {
