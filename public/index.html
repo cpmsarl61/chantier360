@@ -3573,12 +3573,12 @@
       : ['Hall / Salon', 'Espace Principal', 'Chambre / Bureau', 'Cuisine / Technique', 'Sanitaires'];
 
     const specs = [
-      { code: 'PH-01', stage: 'terrassement', name: 'Implantation, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.10 },
-      { code: 'PH-02', stage: 'fondations', name: 'Fouilles, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.18 },
-      { code: 'PH-03', stage: 'gros_oeuvre', name: 'Structure, poteaux, poutres & dalles (' + fl + ' niv. · ' + style.replace('_', ' ') + ')', pct: 0.30 },
-      { code: 'PH-04', stage: 'toiture', name: 'Charpente, couverture (' + roof.replace('_', ' ') + ') & étanchéité', pct: 0.14 },
-      { code: 'PH-05', stage: 'second_oeuvre', name: 'Cloisonnement & compartiments (' + rooms.slice(0, 4).join(', ') + ')', pct: 0.12 },
-      { code: 'PH-06', stage: 'second_oeuvre', name: 'Réseaux fluides, électricité, enduits & finitions', pct: 0.16 }
+      { stage: 'terrassement', name: 'Implantation, décapage & terrassement (' + (w * d).toFixed(0) + ' m²)', pct: 0.10 },
+      { stage: 'fondations', name: 'Fouilles, semelles, longrines & dallage (' + fl + ' niv.)', pct: 0.18 },
+      { stage: 'gros_oeuvre', name: 'Structure, poteaux, poutres & dalles (' + fl + ' niv. · ' + style.replace('_', ' ') + ')', pct: 0.30 },
+      { stage: 'toiture', name: 'Charpente, couverture (' + roof.replace('_', ' ') + ') & étanchéité', pct: 0.14 },
+      { stage: 'second_oeuvre', name: 'Cloisonnement & compartiments (' + rooms.slice(0, 4).join(', ') + ')', pct: 0.12 },
+      { stage: 'second_oeuvre', name: 'Réseaux fluides, électricité, enduits & finitions', pct: 0.16 }
     ];
 
     const zId = (zone && zone.id) || null;
@@ -3642,7 +3642,7 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(mLeft, mTop, mPxW, mPxD);
 
-    let rooms = Array.isArray(mainZ.rooms) && mainZ.rooms.length ? mainZ.rooms : [
+    const rooms = Array.isArray(mainZ.rooms) && mainZ.rooms.length ? mainZ.rooms : [
       { name: 'Séjour / Hall' }, { name: 'Cuisine' }, { name: 'Chambre 1' }, { name: 'Chambre 2 / Bureau' }
     ];
     const cols = Math.max(1, Math.ceil(Math.sqrt(rooms.length)));
@@ -3675,12 +3675,10 @@
     ctx.lineWidth = 3.5;
     ctx.strokeRect(mLeft, mTop, mPxW, mPxD);
 
-    // Cotes L x l
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 10px sans-serif';
-    ctx.fillText('Longueur : ' + bW.toFixed(1) + ' m', mLeft + mPxW / 2 - 36, mTop - 8);
+    ctx.fillText('Longueur : ' + bW.toFixed(1) + ' m · Largeur : ' + bD.toFixed(1) + ' m', mLeft + mPxW / 2 - 58, mTop - 8);
 
-    // Cartouche récapitulatif
     const cartY = cssH - 64;
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(18, cartY, cssW - 36, 46);
@@ -3834,22 +3832,6 @@
   }
   window.openArchitectureAndPlanModal = openArchitectureAndPlanModal;
   window.exportProjectPlanPDF = exportProjectPlanPDF;
-  
-  
-  // --- SAFE RENDER GUARD ---
-  const __origRenderAll = typeof renderAll === "function" ? renderAll : null;
-  window.renderAll = function safeRenderAll() {
-    try {
-      const comp = typeof getCompany === "function" ? getCompany() : null;
-      if (comp && (!Array.isArray(comp.projects) || comp.projects.length === 0)) {
-        if (typeof ensureDefaultData === "function") ensureDefaultData();
-      }
-      if (__origRenderAll) return __origRenderAll.apply(this, arguments);
-    } catch (err) {
-      console.error("[Chantier360 renderAll guard]", err);
-    }
-  };
-  if (__origRenderAll) renderAll = window.renderAll;
   
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
