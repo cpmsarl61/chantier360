@@ -35,6 +35,7 @@
       body { background: white; }
     }
   </style>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230f172a%27/%3E%3Cpath d=%27M7 23V13l9-6 9 6v10H19v-6h-6v6H7z%27 fill=%27%23f59e0b%27/%3E%3C/svg%3E" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -3976,6 +3977,172 @@
     }
     return 'villa_plain_pied';
   }
+
+  
+  (function initRoofSlopeSelectorSync() {
+    if (window.__c360RoofSyncReady) return;
+    window.__c360RoofSyncReady = true;
+
+    function parseRoofSlopeValue(rawText, rawVal) {
+      const s = (String(rawText || '') + ' ' + String(rawVal || '')).toLowerCase();
+      if (s.includes('4 pente') || s.includes('pavillon') || s.includes('hip') || s.includes('4_pentes')) return '4_pentes';
+      if (s.includes('3 pente') || s.includes('croupe') || s.includes('3_pentes')) return '3_pentes';
+      if (s.includes('2 pente') || s.includes('bâtière') || s.includes('batiere') || s.includes('gable') || s.includes('2_pentes')) return '2_pentes';
+      if (s.includes('1 pente') || s.includes('monopente') || s.includes('shed') || s.includes('1_pente')) return '1_pente';
+      if (s.includes('mansarde') || s.includes('dôme') || s.includes('dome') || s.includes('voûte')) return 'mansarde';
+      if (s.includes('terrasse') || s.includes('plat') || s.includes('flat')) return 'terrasse';
+      return null;
+    }
+
+    function applyCustomRoofGeometry3D(proj, mainZ, roofKey) {
+      if (!proj || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
+      const z = mainZ || ((Array.isArray(proj.zones) && proj.zones.find(item => item.kind === 'ouvrage')) || (proj.zones && proj.zones[0]));
+      if (!z) return;
+
+      const prevCustomRoof = scene.getObjectByName('__c360_custom_roof_group');
+      if (prevCustomRoof) scene.remove(prevCustomRoof);
+
+      if (!roofKey || roofKey === 'terrasse') {
+        scene.traverse((obj) => {
+          if (obj.userData && obj.userData.__hiddenByCustomRoof) {
+            obj.visible = true;
+            obj.userData.__hiddenByCustomRoof = false;
+          }
+        });
+        if (typeof renderer !== 'undefined' && renderer && typeof camera !== 'undefined' && camera) renderer.render(scene, camera);
+        return;
+      }
+
+      const cx = Number(z.x) || 0;
+      const cz = Number(z.z) || 0;
+      const bW = Math.max(8, Number(z.w) || 15);
+      const bD = Math.max(7, Number(z.d) || 11);
+      const flCount = Math.max(1, Number(z.floors) || Number(proj.floors) || 1);
+      const baseRoofY = 0.58 + flCount * 3.1;
+      const roofHex = (z.roofColor || (proj.materials && proj.materials.roofColor) || '#0f766e');
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        if (obj.parent && (obj.parent.name === '__c360_interior_rooms_group' || obj.parent.name === '__c360_custom_roof_group')) return;
+        const pos = new THREE.Vector3();
+        obj.getWorldPosition(pos);
+        const geoP = (obj.geometry && obj.geometry.parameters) ? obj.geometry.parameters : {};
+        const gW = Number(geoP.width) || 0;
+        const gH = Number(geoP.height) || 0;
+        const gD = Number(geoP.depth) || 0;
+        if (pos.y >= baseRoofY - 0.15 && gW >= bW * 0.6 && gD >= bD * 0.6 && gH <= 2.8) {
+          obj.visible = false;
+          obj.userData.__hiddenByCustomRoof = true;
+        }
+      });
+
+      const roofGrp = new THREE.Group();
+      roofGrp.name = '__c360_custom_roof_group';
+      if (z.rotY) roofGrp.rotation.y = (Number(z.rotY) || 0) * Math.PI / 180;
+
+      const roofMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(roofHex), roughness: 0.55, metalness: 0.15 });
+      const fasciaMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+      const overW = bW + 0.9;
+      const overD = bD + 0.9;
+      const ridgeH = Math.max(1.55, Math.min(2.8, Math.min(bW, bD) * 0.18));
+
+      const eave = new THREE.Mesh(new THREE.BoxGeometry(overW, 0.22, overD), fasciaMat);
+      eave.position.set(cx, baseRoofY + 0.08, cz);
+      roofGrp.add(eave);
+
+      if (roofKey === '4_pentes') {
+        const pyr = new THREE.Mesh(new THREE.ConeGeometry(Math.max(overW, overD) * 0.72, ridgeH, 4), roofMat);
+        pyr.rotation.y = Math.PI / 4;
+        pyr.scale.set(overW / Math.max(overW, overD), 1, overD / Math.max(overW, overD));
+        pyr.position.set(cx, baseRoofY + 0.18 + ridgeH / 2, cz);
+        roofGrp.add(pyr);
+      } else if (roofKey === '3_pentes') {
+        const prism = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1, overW * 0.78, 3), roofMat);
+        prism.rotation.z = Math.PI / 2;
+        prism.scale.set(ridgeH, 1, overD * 0.58);
+        prism.position.set(cx - overW * 0.11, baseRoofY + 0.18 + ridgeH * 0.5, cz);
+        const hipEnd = new THREE.Mesh(new THREE.ConeGeometry(overD * 0.71, ridgeH, 4), roofMat);
+        hipEnd.rotation.y = Math.PI / 4;
+        hipEnd.position.set(cx + overW * 0.26, baseRoofY + 0.18 + ridgeH * 0.5, cz);
+        roofGrp.add(prism, hipEnd);
+      } else if (roofKey === '2_pentes') {
+        const gable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 1, overW, 3), roofMat);
+        gable.rotation.z = Math.PI / 2;
+        gable.scale.set(ridgeH, 1, overD * 0.58);
+        gable.position.set(cx, baseRoofY + 0.18 + ridgeH * 0.5, cz);
+        roofGrp.add(gable);
+      } else if (roofKey === '1_pente') {
+        const slopeAngle = Math.atan2(ridgeH * 0.85, overD);
+        const mono = new THREE.Mesh(new THREE.BoxGeometry(overW, 0.24, Math.hypot(overD, ridgeH * 0.85)), roofMat);
+        mono.rotation.x = slopeAngle;
+        mono.position.set(cx, baseRoofY + 0.2 + ridgeH * 0.42, cz);
+        roofGrp.add(mono);
+      } else if (roofKey === 'mansarde') {
+        const mansard = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.0, ridgeH, 4), roofMat);
+        mansard.rotation.y = Math.PI / 4;
+        mansard.scale.set(overW * 0.72, 1, overD * 0.72);
+        mansard.position.set(cx, baseRoofY + 0.18 + ridgeH / 2, cz);
+        roofGrp.add(mansard);
+      }
+
+      scene.add(roofGrp);
+      if (typeof renderer !== 'undefined' && renderer && typeof camera !== 'undefined' && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+    window.applyCustomRoofGeometry3D = applyCustomRoofGeometry3D;
+
+    function applyRoofTypeToProject(roofKey, labelText) {
+      if (!roofKey) return;
+      const proj = (typeof getProject === 'function') ? getProject() : null;
+      if (!proj) return;
+      const zones = Array.isArray(proj.zones) ? proj.zones : [];
+      const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
+
+      proj.roofType = roofKey;
+      proj.roofStyle = roofKey;
+      proj.materials = proj.materials || {};
+      proj.materials.roofType = roofKey;
+      if (labelText) proj.materials.roofLabel = labelText.trim();
+
+      if (mainZ) {
+        mainZ.roofType = roofKey;
+        mainZ.roofStyle = roofKey;
+        if (labelText) mainZ.roofLabel = labelText.trim();
+      }
+
+      if (typeof saveState === 'function') saveState();
+      if (typeof build3DSite === 'function') {
+        try { build3DSite(); } catch (e) {}
+      }
+      applyCustomRoofGeometry3D(proj, mainZ, roofKey);
+    }
+
+    document.addEventListener('change', (ev) => {
+      const sel = ev.target;
+      if (!sel || sel.tagName !== 'SELECT') return;
+      const modalRoot = sel.closest('#modalOverlay, .fixed');
+      if (!modalRoot || !String(modalRoot.textContent || '').includes('Toiture')) return;
+      const optText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+      const roofKey = parseRoofSlopeValue(optText, sel.value);
+      if (roofKey) applyRoofTypeToProject(roofKey, optText);
+    }, true);
+
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest('button');
+      if (!btn) return;
+      const modalRoot = btn.closest('#modalOverlay, .fixed');
+      if (!modalRoot || !String(modalRoot.textContent || '').includes('Toiture')) return;
+      if (!String(btn.textContent || '').trim().toLowerCase().includes('enregistrer')) return;
+
+      const selects = Array.from(modalRoot.querySelectorAll('select'));
+      selects.forEach((s) => {
+        const optText = s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : '';
+        const roofKey = parseRoofSlopeValue(optText, s.value);
+        if (roofKey) setTimeout(() => applyRoofTypeToProject(roofKey, optText), 35);
+      });
+    }, true);
+  })();
 
   function getDetailedFloorLayout(proj, mainZ, floor = 1) {
     const bW = Math.max(8, Number(mainZ.w) || 15);
