@@ -4153,7 +4153,7 @@
     ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
     ctx.lineWidth = 1.1;
 
-    if (rm.kind === 'stairs' && evolutionPct >= 35) {
+    if (effectiveKind === 'stairs' && evolutionPct >= 35) {
       const pad = 8;
       const sx = rx + pad, sy = ry + pad, sw = Math.max(24, rw - pad * 2), sh = Math.max(28, rd - pad * 2);
       ctx.strokeRect(sx, sy, sw, sh);
@@ -4189,7 +4189,7 @@
     if (evolutionPct >= 88) {
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 1.1;
-      if (rm.kind === 'bedroom') {
+      if (effectiveKind === 'bedroom') {
         const bw = Math.min(rw * 0.44, 52);
         const bh = Math.min(rd * 0.40, 40);
         const bx = rx + rw - bw - 10;
@@ -4199,7 +4199,7 @@
         ctx.strokeRect(bx + bw - 11, by + 3, 8, bh / 2 - 5);
         ctx.strokeRect(bx + bw - 11, by + bh / 2 + 2, 8, bh / 2 - 5);
         ctx.strokeRect(rx + 8, ry + rd - 15, Math.min(rw * 0.44, 46), 8);
-      } else if (rm.kind === 'living') {
+      } else if (effectiveKind === 'living') {
         const sw = Math.min(rw * 0.46, 62);
         const sh = Math.min(rd * 0.34, 38);
         const sx = rx + 12;
@@ -4207,24 +4207,24 @@
         ctx.strokeRect(sx, sy + sh - 12, sw, 12);
         ctx.strokeRect(sx, sy, 12, sh);
         ctx.strokeRect(sx + 18, sy + 5, Math.max(16, sw - 26), Math.max(12, sh - 20));
-      } else if (rm.kind === 'dining') {
+      } else if (effectiveKind === 'dining') {
         const tw = Math.min(rw * 0.42, 48);
         const th = Math.min(rd * 0.34, 26);
         const tx = rx + (rw - tw) / 2;
         const ty = ry + rd - th - 14;
         ctx.strokeRect(tx, ty, tw, th);
         ctx.fillRect(tx, ty, tw, th);
-      } else if (rm.kind === 'kitchen') {
+      } else if (effectiveKind === 'kitchen') {
         ctx.strokeRect(rx + 5, ry + 5, rw - 10, 11);
         ctx.strokeRect(rx + 5, ry + 16, 11, Math.min(rd - 24, 38));
         if (rw > 64 && rd > 54) {
           ctx.strokeRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
           ctx.fillRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
         }
-      } else if (rm.kind === 'bath') {
+      } else if (effectiveKind === 'bath') {
         ctx.strokeRect(rx + 6, ry + rd - 24, Math.min(28, rw * 0.35), 18);
         ctx.beginPath(); ctx.arc(rx + rw - 14, ry + rd - 14, 5, 0, Math.PI * 2); ctx.stroke();
-      } else if (rm.kind === 'garage') {
+      } else if (effectiveKind === 'garage') {
         const vw = Math.min(rw * 0.54, 44);
         const vh = Math.min(rd * 0.54, 72);
         const vx = rx + (rw - vw) / 2;
@@ -4374,6 +4374,7 @@
     };
 
     layout.rooms.forEach((rm) => {
+      const effectiveKind = inferRoomKindFromLabel(rm.name, rm.kind);
       const rx = mLeft + rm.x * mPxW;
       const ry = mTop + rm.y * mPxD;
       const rw = rm.w * mPxW;
@@ -4648,7 +4649,7 @@
             '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:5px;background:#ffffff;break-inside:avoid;page-break-inside:avoid">' +
             '<div style="font-size:10px;font-weight:700;color:#0f172a;margin-bottom:2px">' + esc(v.label) + '</div>' +
             (v.room ? '<div style="font-size:9px;color:#475569;margin-bottom:3px">' + v.room.dimW.toFixed(2) + 'm × ' + v.room.dimD.toFixed(2) + 'm · ' + esc(v.room.desc) + '</div>' : '') +
-            (v.img ? '<img src="' + v.img + '" style="max-height:145px;margin:0">' : '') +
+            (v.img ? '<img src="' + v.img + '" style="max-height:112px;margin:0">' : '') +
             '</div>'
           ).join('') +
           '</div></div>'
@@ -5101,6 +5102,20 @@
   }
 
   
+  
+  function inferRoomKindFromLabel(name, fallbackKind) {
+    const n = String(name || '').toLowerCase();
+    if (n.includes('garage') || n.includes('parking')) return 'garage';
+    if (n.includes('véranda') || n.includes('veranda') || n.includes('porche') || n.includes('terrasse') || n.includes('balcon') || n.includes('loggia')) return 'porch';
+    if (n.includes('salon') || n.includes('séjour') || n.includes('sejour') || n.includes('penthouse')) return 'living';
+    if (n.includes('manger') || n.includes('réception')) return 'dining';
+    if (n.includes('cuisine') || n.includes('kitchen')) return 'kitchen';
+    if (n.includes('chambre') || n.includes('suite') || n.includes('studio')) return 'bedroom';
+    if (n.includes('bain') || n.includes('eau') || n.includes('wc') || n.includes('sanitaire') || n.includes('dressing') || n.includes('buanderie')) return 'bath';
+    if (n.includes('escalier') || n.includes('palier') || n.includes('hall') || n.includes('circulation')) return 'stairs';
+    return fallbackKind || 'living';
+  }
+
   function buildInterior3DRoomsOverlay(proj, targetFloor, highlightRoomCode = null) {
     if (typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
     const oldGroup = scene.getObjectByName('__c360_interior_rooms_group');
@@ -5159,7 +5174,7 @@
       // Sol texturé / carrelage de la pièce
       const floorGeo = new THREE.BoxGeometry(Math.max(0.4, rw - 0.12), 0.08, Math.max(0.4, rd - 0.12));
       const floorMat = new THREE.MeshStandardMaterial({
-        color: isSelected ? 0xe0f2fe : (roomColors[rm.kind] || 0xf8fafc),
+        color: isSelected ? 0xe0f2fe : (roomColors[effectiveKind] || 0xf8fafc),
         emissive: isSelected ? 0x0284c7 : 0x000000,
         emissiveIntensity: isSelected ? 0.14 : 0,
         roughness: 0.6
@@ -5182,7 +5197,7 @@
       grp.add(wN, wS, wW, wE);
 
       // Mobilier 3D réaliste par type de pièce
-      if (rm.kind === 'bedroom') {
+      if (effectiveKind === 'bedroom') {
         const bw = Math.min(1.85, rw * 0.48);
         const bd = Math.min(2.1, rd * 0.52);
         // Cadre bois + tête de lit
@@ -5200,7 +5215,7 @@
         const p2 = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.36, 0.12, 0.36), sheetMat);
         p2.position.set(rx + bw * 0.24, yBase + 0.5, rz - bd * 0.32);
         grp.add(frame, head, mattress, duvet, p1, p2);
-      } else if (rm.kind === 'living') {
+      } else if (effectiveKind === 'living') {
         // Canapé d'angle en L + coussins + table basse vitrée
         const sw = Math.min(2.4, rw * 0.55);
         const sofaMain = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.42, 0.85), sofaMat);
@@ -5216,7 +5231,7 @@
         const coffeeTable = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.34, 0.65), glassMat);
         coffeeTable.position.set(rx + 0.2, yBase + 0.21, rz + rd * 0.18);
         grp.add(sofaMain, sofaBack, sofaSide, c1, c2, coffeeTable);
-      } else if (rm.kind === 'dining') {
+      } else if (effectiveKind === 'dining') {
         // Table de repas + 6 chaises
         const tw = Math.min(1.9, rw * 0.52);
         const td = Math.min(1.05, rd * 0.45);
@@ -5232,7 +5247,7 @@
           ch2.position.set(rx + dx, yBase + 0.26, rz + td / 2 + 0.22);
           grp.add(ch1, ch2);
         });
-      } else if (rm.kind === 'kitchen') {
+      } else if (effectiveKind === 'kitchen') {
         // Comptoir mural + îlot central avec plan quartz blanc
         const counter = new THREE.Mesh(new THREE.BoxGeometry(rw * 0.75, 0.85, 0.6), lightWoodMat);
         counter.position.set(rx, yBase + 0.46, rz - rd * 0.3);
@@ -5241,7 +5256,7 @@
         const islandTop = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.9, rw * 0.54), 0.07, 0.85), sanMat);
         islandTop.position.set(rx, yBase + 0.89, rz + rd * 0.14);
         grp.add(counter, islandBase, islandTop);
-      } else if (rm.kind === 'bath') {
+      } else if (effectiveKind === 'bath') {
         // Baignoire/Douche + Meuble vasque
         const tub = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.6, rw * 0.55), 0.55, 0.75), sanMat);
         tub.position.set(rx - rw * 0.14, yBase + 0.31, rz - rd * 0.16);
@@ -5250,7 +5265,7 @@
         const basin = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 0.5), sanMat);
         basin.position.set(rx + rw * 0.2, yBase + 0.85, rz + rd * 0.2);
         grp.add(tub, vanity, basin);
-      } else if (rm.kind === 'garage') {
+      } else if (effectiveKind === 'garage') {
         // Véhicule 3D complet (carrosserie, habitacle vitré et 4 roues)
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.65, 3.6), carMat);
         body.position.set(rx, yBase + 0.52, rz);
@@ -5263,7 +5278,7 @@
           wheel.position.set(rx + wx, yBase + 0.34, rz + wz);
           grp.add(wheel);
         });
-      } else if (rm.kind === 'stairs') {
+      } else if (effectiveKind === 'stairs') {
         for (let s = 0; s < 8; s++) {
           const step = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.6, rw * 0.65), 0.2 * (s + 1), rd / 9), lightWoodMat);
           step.position.set(rx, yBase + 0.1 * (s + 1), rz - rd * 0.36 + (s * rd * 0.09));
