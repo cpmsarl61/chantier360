@@ -5482,17 +5482,41 @@
 // --- FIN MODULE CAPTURE VUES 3D EXTERIEUR & PIECE PAR PIECE POUR PLAN & PDF ---
   
   function deleteProjectById(projectId) {
-    if (typeof state === 'undefined' || !state) return;
-    const list = Array.isArray(state.projects) ? state.projects : [];
-    const idx = list.findIndex(p => p.id === projectId);
-    if (idx === -1) return;
+    const st = (typeof appState !== 'undefined' && appState) ? appState : (typeof state !== 'undefined' ? state : null);
+    if (!st) return;
 
-    const removed = list[idx];
-    list.splice(idx, 1);
+    let removedName = projectId;
+    let deleted = false;
 
-    if (state.currentProjectId === projectId) {
-      state.currentProjectId = list.length > 0 ? list[0].id : null;
+    if (Array.isArray(st.companies)) {
+      st.companies.forEach((comp) => {
+        if (Array.isArray(comp.projects)) {
+          const idx = comp.projects.findIndex(p => p.id === projectId);
+          if (idx !== -1) {
+            removedName = comp.projects[idx].name || projectId;
+            comp.projects.splice(idx, 1);
+            deleted = true;
+            if (st.currentProjectId === projectId) {
+              st.currentProjectId = comp.projects.length > 0 ? comp.projects[0].id : null;
+            }
+          }
+        }
+      });
     }
+
+    if (!deleted && Array.isArray(st.projects)) {
+      const idx = st.projects.findIndex(p => p.id === projectId);
+      if (idx !== -1) {
+        removedName = st.projects[idx].name || projectId;
+        st.projects.splice(idx, 1);
+        deleted = true;
+        if (st.currentProjectId === projectId) {
+          st.currentProjectId = st.projects.length > 0 ? st.projects[0].id : null;
+        }
+      }
+    }
+
+    if (!deleted) return;
 
     if (typeof saveState === 'function') saveState();
     if (typeof syncToCloudIfEnabled === 'function') {
@@ -5503,10 +5527,81 @@
       try { build3DSite(); } catch (e) {}
     }
     if (typeof toast === 'function') {
-      toast('Chantier « ' + (removed.name || projectId) + ' » supprimé avec succès.');
+      toast('Chantier « ' + removedName + ' » supprimé avec succès.');
     }
   }
   window.deleteProjectById = deleteProjectById;
+
+  (function initUniversalDeleteProjectButton() {
+    if (window.__c360DeleteBtnObserverReady) return;
+    window.__c360DeleteBtnObserverReady = true;
+
+    function injectDeleteBtnIfEditModal() {
+      const modals = document.querySelectorAll('#modalOverlay, .fixed');
+      modals.forEach((modal) => {
+        if (!modal || modal.classList.contains('hidden')) return;
+        const txt = String(modal.textContent || '');
+        if (!txt.includes('Modifier le chantier')) return;
+        if (modal.querySelector('#c360BtnDeleteProject')) return;
+
+        const buttons = Array.from(modal.querySelectorAll('button'));
+        const saveBtn = buttons.find(b => String(b.textContent || '').trim().toLowerCase() === 'enregistrer');
+        if (!saveBtn || !saveBtn.parentElement) return;
+
+        const footerBar = saveBtn.parentElement;
+        footerBar.classList.add('flex-wrap', 'justify-between', 'w-full');
+
+        const delWrap = document.createElement('div');
+        delWrap.id = 'c360DeleteProjectWrap';
+        delWrap.className = 'flex items-center gap-2 mr-auto';
+        delWrap.innerHTML =
+          '<button type="button" id="c360BtnDeleteProject" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">Supprimer le chantier</button>';
+
+        footerBar.insertBefore(delWrap, footerBar.firstChild);
+
+        const askBtn = delWrap.querySelector('#c360BtnDeleteProject');
+        askBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          delWrap.innerHTML =
+            '<span class="text-xs font-bold text-rose-700">Supprimer définitivement ?</span>' +
+            '<button type="button" id="c360CancelDelBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Non</button>' +
+            '<button type="button" id="c360ConfirmDelBtn" class="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold">Oui, supprimer</button>';
+
+          const cancelBtn = delWrap.querySelector('#c360CancelDelBtn');
+          const confirmBtn = delWrap.querySelector('#c360ConfirmDelBtn');
+
+          if (cancelBtn) {
+            cancelBtn.addEventListener('click', () => {
+              delWrap.remove();
+              injectDeleteBtnIfEditModal();
+            });
+          }
+
+          if (confirmBtn) {
+            confirmBtn.addEventListener('click', () => {
+              const proj = (typeof getProject === 'function') ? getProject() : null;
+              modal.classList.add('hidden');
+              if (proj && proj.id) {
+                deleteProjectById(proj.id);
+              }
+            });
+          }
+        });
+      });
+    }
+
+    const obs = new MutationObserver(() => injectDeleteBtnIfEditModal());
+    if (document.body) {
+      obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    } else {
+      window.addEventListener('DOMContentLoaded', () => {
+        obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+      });
+    }
+    setInterval(injectDeleteBtnIfEditModal, 350);
+  })();
+
 
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
