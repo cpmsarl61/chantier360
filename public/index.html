@@ -5848,43 +5848,68 @@
       if (obj.parent && obj.parent.name === '__c360_interior_rooms_group') return;
 
       const nm = String(obj.name || '').toLowerCase();
-      const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
-      const isGroundPlane = obj.geometry && obj.geometry.parameters && (obj.geometry.parameters.width >= 35 || obj.geometry.parameters.depth >= 35);
+      const geoP = (obj.geometry && obj.geometry.parameters) ? obj.geometry.parameters : {};
+      const gW = Number(geoP.width) || 0;
+      const gH = Number(geoP.height) || 0;
+      const gD = Number(geoP.depth) || 0;
+      const isGroundPlane = gW >= 32 || gD >= 32;
 
+      const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
       matList.forEach((m) => {
         if (!m || !m.color) return;
+        const mName = String(m.name || '').toLowerCase();
         const r = m.color.r, g = m.color.g, b = m.color.b;
 
-        // 1. Toiture
-        if (roofCol && (nm.includes('roof') || nm.includes('toit') || (g > 0.45 && b > 0.40 && r < 0.35))) {
-          m.color.copy(roofCol);
-          if (m.map) { m.map = null; m.needsUpdate = true; }
+        // 1. Sol périphérique / terrain
+        if (isGroundPlane) {
+          if (groundCol) {
+            m.color.copy(groundCol);
+            m.needsUpdate = true;
+          }
           return;
         }
 
-        // 2. Portes & Fenêtres
-        if (openCol && (nm.includes('win') || nm.includes('door') || nm.includes('fen') || nm.includes('porte') || nm.includes('trim') || (r > 0.55 && g < 0.28 && b < 0.28))) {
-          m.color.copy(openCol);
-          if (m.map) { m.map = null; m.needsUpdate = true; }
+        // 2. Toiture
+        if (nm.includes('roof') || nm.includes('toit') || mName.includes('roof') || (g > 0.42 && b > 0.38 && r < 0.36 && obj.position.y > 2.2)) {
+          if (roofCol) {
+            m.color.copy(roofCol);
+            if (m.map) m.map = null;
+            m.needsUpdate = true;
+          }
           return;
         }
 
-        // 3. Murs / Façades du bâtiment
-        if (wallCol && !isGroundPlane && (nm.includes('wall') || nm.includes('mur') || nm.includes('facade') || (r > 0.72 && g > 0.72 && b > 0.72 && obj.position.y > 0.15))) {
-          m.color.copy(wallCol);
-          if (m.map) { m.map = null; m.needsUpdate = true; }
+        // 3. Portes & Fenêtres (encadrements, vantaux, vitrages, garde-corps, bandeaux)
+        const isOpeningByDim = (gH >= 0.7 && gH <= 2.4 && (gW <= 0.38 || gD <= 0.38) && Math.max(gW, gD) <= 3.2);
+        const isOpeningByColor = (r > 0.50 && g < 0.35 && b < 0.35) || (m.transparent && m.opacity < 0.9);
+        if (nm.includes('win') || nm.includes('door') || nm.includes('fen') || nm.includes('porte') || nm.includes('trim') || mName.includes('win') || mName.includes('door') || isOpeningByColor || (isOpeningByDim && obj.position.y >= 0.4)) {
+          if (openCol) {
+            m.color.copy(openCol);
+            if (m.map) m.map = null;
+            m.needsUpdate = true;
+          }
           return;
         }
 
-        // 4. Dalle / Sol du bâtiment
-        if (slabCol && !isGroundPlane && (nm.includes('slab') || nm.includes('dalle') || (r > 0.55 && Math.abs(r - g) < 0.12 && obj.position.y <= 0.35 && obj.position.y >= -0.05))) {
-          m.color.copy(slabCol);
+        // 4. Dalle / Sol du bâtiment (plaques horizontales fines)
+        const isHorizontalSlab = gH > 0 && gH <= 0.45 && gW >= 3 && gD >= 3;
+        if (nm.includes('slab') || nm.includes('dalle') || mName.includes('slab') || isHorizontalSlab) {
+          if (slabCol) {
+            m.color.copy(slabCol);
+            m.needsUpdate = true;
+          }
           return;
         }
 
-        // 5. Sol périphérique / terrain
-        if (groundCol && isGroundPlane) {
-          m.color.copy(groundCol);
+        // 5. Murs / Façades du bâtiment (tous les murs porteurs, panneaux verticaux et façades)
+        const isVerticalWall = gH >= 1.5 && (gW >= 1.2 || gD >= 1.2);
+        if (nm.includes('wall') || nm.includes('mur') || nm.includes('facade') || mName.includes('wall') || isVerticalWall || (r > 0.55 && g > 0.55 && b > 0.55 && obj.position.y > 0.2)) {
+          if (wallCol) {
+            m.color.copy(wallCol);
+            // Conserver le relief tout en appliquant la teinte de peinture choisie
+            if (m.map) m.map = null;
+            m.needsUpdate = true;
+          }
         }
       });
     });
@@ -5894,40 +5919,41 @@
     }
   }
 
-  // Capture directe des 5 sélecteurs de couleur dans la modale "Matériaux, Architecture & Environnement 3D"
-  document.addEventListener('change', (ev) => {
-    const inp = ev.target;
-    if (!inp || inp.type !== 'color') return;
-    const modalRoot = inp.closest('#modalOverlay, .fixed');
-    if (!modalRoot || !String(modalRoot.textContent || '').includes('Peinture murs')) return;
-    const colorInputs = Array.from(modalRoot.querySelectorAll('input[type="color"]'));
-    const proj = (typeof getProject === 'function') ? getProject() : null;
-    if (!proj || colorInputs.length < 3) return;
+  // Synchroniser aussi lors de l'événement 'input' (déplacement en direct dans le sélecteur de couleur) et 'change'
+  ['input', 'change'].forEach((evtType) => {
+    document.addEventListener(evtType, (ev) => {
+      const inp = ev.target;
+      if (!inp || inp.type !== 'color') return;
+      const modalRoot = inp.closest('#modalOverlay, .fixed');
+      if (!modalRoot || !String(modalRoot.textContent || '').includes('Peinture murs')) return;
+      const colorInputs = Array.from(modalRoot.querySelectorAll('input[type="color"]'));
+      const proj = (typeof getProject === 'function') ? getProject() : null;
+      if (!proj || colorInputs.length < 3) return;
 
-    proj.materials = proj.materials || {};
-    const zones = Array.isArray(proj.zones) ? proj.zones : [];
-    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
+      proj.materials = proj.materials || {};
+      const zones = Array.isArray(proj.zones) ? proj.zones : [];
+      const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
 
-    // Ordre exact de la modale : [0] Couleur toiture, [1] Peinture murs, [2] Portes/Fenêtres, [3] Couleur périphérie, [4] Couleur dalle/sol
-    if (colorInputs[0]) {
-      proj.materials.roofColor = colorInputs[0].value;
-      if (mainZ) mainZ.roofColor = colorInputs[0].value;
-    }
-    if (colorInputs[1]) {
-      proj.materials.wallColor = colorInputs[1].value;
-      if (mainZ) mainZ.wallColor = colorInputs[1].value;
-    }
-    if (colorInputs[2]) {
-      proj.materials.openingColor = colorInputs[2].value;
-      proj.materials.doorWindowColor = colorInputs[2].value;
-      if (mainZ) mainZ.openingColor = colorInputs[2].value;
-    }
-    if (colorInputs[3]) proj.materials.groundColor = colorInputs[3].value;
-    if (colorInputs[4]) proj.materials.slabColor = colorInputs[4].value;
+      if (colorInputs[0]) {
+        proj.materials.roofColor = colorInputs[0].value;
+        if (mainZ) mainZ.roofColor = colorInputs[0].value;
+      }
+      if (colorInputs[1]) {
+        proj.materials.wallColor = colorInputs[1].value;
+        if (mainZ) mainZ.wallColor = colorInputs[1].value;
+      }
+      if (colorInputs[2]) {
+        proj.materials.openingColor = colorInputs[2].value;
+        proj.materials.doorWindowColor = colorInputs[2].value;
+        if (mainZ) mainZ.openingColor = colorInputs[2].value;
+      }
+      if (colorInputs[3]) proj.materials.groundColor = colorInputs[3].value;
+      if (colorInputs[4]) proj.materials.slabColor = colorInputs[4].value;
 
-    if (typeof saveState === 'function') saveState();
-    applyProjectMaterialsTo3DScene(proj);
-  }, true);
+      if (evtType === 'change' && typeof saveState === 'function') saveState();
+      applyProjectMaterialsTo3DScene(proj);
+    }, true);
+  });
   window.applyProjectMaterialsTo3DScene = applyProjectMaterialsTo3DScene;
 
   function openMaterialsModal() {
