@@ -5824,6 +5824,84 @@
     }, 10);
   }
 
+  
+  function applyProjectMaterialsTo3DScene(proj) {
+    if (!proj || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
+    const mats = proj.materials || {};
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || {};
+
+    const wallHex = mats.wallColor || mats.facadeColor || mainZ.wallColor || null;
+    const openingHex = mats.openingColor || mats.doorWindowColor || mats.trimColor || mainZ.openingColor || null;
+    const roofHex = mainZ.roofColor || mats.roofColor || null;
+    const groundHex = mats.groundColor || mats.terrainColor || null;
+    const slabHex = mats.slabColor || mats.floorColor || null;
+
+    const wallCol = wallHex ? new THREE.Color(wallHex) : null;
+    const openCol = openingHex ? new THREE.Color(openingHex) : null;
+    const roofCol = roofHex ? new THREE.Color(roofHex) : null;
+    const groundCol = groundHex ? new THREE.Color(groundHex) : null;
+    const slabCol = slabHex ? new THREE.Color(slabHex) : null;
+
+    scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      // Ne pas altérer les meubles de l'overlay intérieur
+      if (obj.parent && obj.parent.name === '__c360_interior_rooms_group') return;
+
+      const nm = String(obj.name || '').toLowerCase();
+      const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+
+      matList.forEach((m) => {
+        if (!m || !m.color) return;
+        const hex = m.color.getHex();
+        const r = m.color.r, g = m.color.g, b = m.color.b;
+
+        // 1. Toiture (vert émeraude/sarcelle par défaut ou nom contenant roof/toit)
+        if (roofCol && (nm.includes('roof') || nm.includes('toit') || (g > 0.45 && b > 0.40 && r < 0.35))) {
+          m.color.copy(roofCol);
+          if (m.map) m.map = null;
+          m.needsUpdate = true;
+          return;
+        }
+
+        // 2. Portes & Fenêtres (encadrements rouges/bordeaux par défaut ou nom window/door/fenetre/porte)
+        if (openCol && (nm.includes('win') || nm.includes('door') || nm.includes('fen') || nm.includes('porte') || nm.includes('trim') || (r > 0.55 && g < 0.28 && b < 0.28))) {
+          m.color.copy(openCol);
+          if (m.map) m.map = null;
+          m.needsUpdate = true;
+          return;
+        }
+
+        // 3. Murs / Façades (blocs gris clair/blancs texturés du bâtiment, hors sol périphérique)
+        const isGroundPlane = obj.geometry && obj.geometry.parameters && (obj.geometry.parameters.width >= 35 || obj.geometry.parameters.depth >= 35);
+        if (wallCol && !isGroundPlane && (nm.includes('wall') || nm.includes('mur') || nm.includes('facade') || (r > 0.72 && g > 0.72 && b > 0.72 && obj.position.y > 0.15))) {
+          m.color.copy(wallCol);
+          if (m.map) m.map = null;
+          m.needsUpdate = true;
+          return;
+        }
+
+        // 4. Dalle / Sol du bâtiment
+        if (slabCol && !isGroundPlane && (nm.includes('slab') || nm.includes('dalle') || (r > 0.55 && Math.abs(r - g) < 0.12 && obj.position.y <= 0.35 && obj.position.y >= -0.05))) {
+          m.color.copy(slabCol);
+          m.needsUpdate = true;
+          return;
+        }
+
+        // 5. Sol périphérique / terrain
+        if (groundCol && isGroundPlane) {
+          m.color.copy(groundCol);
+          m.needsUpdate = true;
+        }
+      });
+    });
+
+    if (typeof renderer !== 'undefined' && renderer && typeof camera !== 'undefined' && camera) {
+      renderer.render(scene, camera);
+    }
+  }
+  window.applyProjectMaterialsTo3DScene = applyProjectMaterialsTo3DScene;
+
   function openMaterialsModal() {
     const project = getProject();
     const m = project.materials || { roofType: '2_pentes', wallColor: '#f8fafc', roofColor: '#0f766e', trimColor: '#78350f', roadSurface: 'enrobe', roadColor: '#1e293b', oreColor: '#b45309', bridgeType: 'poutres', networkType: 'aep', pipeColor: '#0284c7' };
