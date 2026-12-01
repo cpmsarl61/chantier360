@@ -1365,7 +1365,7 @@
     const totalWallH = floors * floorH;
 
     // Stage 1: Terrassement & implantation
-    const soil = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 0.22, d + 1.0), bimMat({ map: TEX.earth, roughness: 0.95 }, zn));
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 0.22, d + 1.0), bimMat({ map: (TEX.earth || null), roughness: 0.95 }, zn));
     soil.position.y = 0.09; soil.receiveShadow = true; group.add(soil);
     if (st.terrassement >= 30 && st.fondations < 15) {
       const stakeMat = bimMat({ color: 0xe11d48 });
@@ -1378,11 +1378,11 @@
 
     // Stage 2: Fondations & dalle béton armé + perron d'entrée
     const slabH = Math.min(0.38, (st.fondations / 100) * 0.38);
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, slabH, d), bimMat({ map: TEX.concrete, roughness: 0.85 }, zn));
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, slabH, d), bimMat({ map: (TEX.concrete || null), roughness: 0.85 }, zn));
     slab.position.y = 0.2 + slabH / 2; slab.receiveShadow = true; slab.castShadow = true; group.add(slab);
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.22, 1.3), bimMat({ map: TEX.concrete }));
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.22, 1.3), bimMat({ map: (TEX.concrete || null)}));
     ramp.position.set(0, 0.22, d / 2 + 0.62); ramp.rotation.x = 0.14; group.add(ramp);
-    const floorTile = new THREE.Mesh(new THREE.BoxGeometry(w - 0.5, 0.04, d - 0.5), bimMat({ map: TEX.tile, roughness: 0.55 }));
+    const floorTile = new THREE.Mesh(new THREE.BoxGeometry(w - 0.5, 0.04, d - 0.5), bimMat({ map: (TEX.tile || null), roughness: 0.55 }));
     floorTile.position.y = 0.59; floorTile.receiveShadow = true; group.add(floorTile);
     if (st.gros_oeuvre < 15) return;
 
@@ -1433,7 +1433,7 @@
       const yBase = 0.58 + fl * floorH;
       if (builtH < fl * floorH + 0.5) break;
       if (fl > 0 && appState.viewMode !== 'cut') {
-        const midSlab = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.22, d - 0.3), bimMat({ map: TEX.concrete }, zn));
+        const midSlab = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.22, d - 0.3), bimMat({ map: (TEX.concrete || null)}, zn));
         midSlab.position.y = yBase; midSlab.receiveShadow = true; group.add(midSlab);
       }
       if (builtH >= fl * floorH + 2.2) {
@@ -1733,7 +1733,7 @@
       canopy.position.set(0, 0.58 + 2.45, d/2 + 0.34); canopy.rotation.x = 0.12; canopy.castShadow = true; group.add(canopy);
 
       // Allée d'accès devant le perron + bornes d'éclairage extérieur
-      const walkway = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 2.4), bimMat({ map: TEX.concrete, roughness: 0.85 }));
+      const walkway = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 2.4), bimMat({ map: (TEX.concrete || null), roughness: 0.85 }));
       walkway.position.set(0, 0.05, d/2 + 2.35); walkway.receiveShadow = true; group.add(walkway);
       const bollardMat = bimMat({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
       const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
@@ -1972,15 +1972,15 @@
 
     function buildBIMFondations(group, zone, w, d, st) {
     const zn = zone.name;
-    const earth = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), bimMat({ map: TEX.earth }, zn));
+    const earth = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), bimMat({ map: (TEX.earth || null)}, zn));
     earth.position.y = 0.1; earth.receiveShadow = true; group.add(earth);
-    if (!isSiteFinished(getProject())) { const barMat = bimMat({ map: TEX.hazard });
+    if (!isSiteFinished(getProject())) { const barMat = bimMat({ map: (TEX.hazard || null)});
     [[-w/2, 0, 0.15, d], [w/2, 0, 0.15, d], [0, -d/2, w, 0.15]].forEach(([bx, bz, bw, bd]) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.9, bd), barMat); b.position.set(bx, 0.55, bz); group.add(b);
     }); }
     if (st.fondations >= 15) {
       const rebarMat = bimMat({ color: 0x334155, metalness: 0.65 });
-      const footMat = bimMat({ map: TEX.concrete }, zn);
+      const footMat = bimMat({ map: (TEX.concrete || null)}, zn);
       [-w*0.28, 0, w*0.28].forEach(fx => {
         const foot = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, d * 0.72), footMat); foot.position.set(fx, 0.42, 0); foot.castShadow = true; group.add(foot);
         for (let rz = -d*0.28; rz <= d*0.28; rz += 1.1) {
@@ -1990,7 +1990,7 @@
     }
     if (st.gros_oeuvre >= 15) {
       const colH = (st.gros_oeuvre / 100) * 3.4;
-      const colMat = bimMat({ map: TEX.concrete }, zn);
+      const colMat = bimMat({ map: (TEX.concrete || null)}, zn);
       [-w*0.28, 0, w*0.28].forEach(fx => [-d*0.25, d*0.25].forEach(fz => {
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, colH, 0.55), colMat); col.position.set(fx, 0.7 + colH/2, fz); col.castShadow = true; group.add(col);
       }));
@@ -2000,10 +2000,10 @@
 
   function buildBIMBaseVie(group, zone, w, d, st) {
     const zn = zone.name;
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), bimMat({ map: TEX.concrete }, zn));
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), bimMat({ map: (TEX.concrete || null)}, zn));
     pad.position.y = 0.12; pad.receiveShadow = true; group.add(pad);
     if (st.gros_oeuvre < 15 && st.fondations < 15) return;
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.05, d - 0.4), bimMat({ map: TEX.tile })); floor.position.y = 0.27; group.add(floor);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.05, d - 0.4), bimMat({ map: (TEX.tile || null)})); floor.position.y = 0.27; group.add(floor);
     const wallH = Math.min(2.6, Math.max(1.2, (st.gros_oeuvre / 100) * 2.6));
     const isXray = appState.viewMode === 'xray';
     const wMat = bimMat({ color: 0xf8fafc, transparent: isXray, opacity: isXray ? 0.25 : 1 }, zn);
@@ -2027,7 +2027,7 @@
 
   function buildBIMLogistique(group, zone, w, d, st) {
     const zn = zone.name;
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.24, d), bimMat({ map: TEX.concrete }, zn));
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.24, d), bimMat({ map: (TEX.concrete || null)}, zn));
     pad.position.y = 0.12; pad.receiveShadow = true; group.add(pad);
     if (st.gros_oeuvre >= 20) {
       // Abri métallique magasin
@@ -2035,7 +2035,7 @@
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 0.18), bimMat({ color: 0x334155 })); post.position.set(px, 1.5, pz); group.add(post);
       });
       if (appState.viewMode === 'ext' && st.toiture >= 30) {
-        const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 4.0), bimMat({ map: TEX.corrugated }, zn));
+        const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 4.0), bimMat({ map: (TEX.corrugated || null)}, zn));
         shedRoof.position.set(-2.5, 3.0, -1.0); group.add(shedRoof);
       }
     }
@@ -2057,7 +2057,7 @@
     const roadHex = mc.roadColor ? new THREE.Color(mc.roadColor).getHex() : (surfType === 'laterite' ? 0x9a5b25 : surfType === 'paves' ? 0x64748b : 0x1e293b);
     const curbHex = mc.trimColor ? new THREE.Color(mc.trimColor).getHex() : 0xe2e8f0;
 
-    const sub = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, d), bimMat({ map: TEX.earth }, zn));
+    const sub = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, d), bimMat({ map: (TEX.earth || null)}, zn));
     sub.position.y = 0.14; sub.receiveShadow = true; group.add(sub);
     // --- ROAD INTERSECTIONS & BRIDGES 3D ---
     if (zone.intersectionType && zone.intersectionType !== "NONE") {
@@ -2133,7 +2133,7 @@
       }
     }
 
-    const ditchMat = bimMat({ map: TEX.concrete });
+    const ditchMat = bimMat({ map: (TEX.concrete || null)});
     [-d * 0.44, d * 0.44].forEach(dz => {
       const ditch = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, 0.8), ditchMat);
       ditch.position.set(0, 0.24, dz); group.add(ditch);
@@ -2167,7 +2167,7 @@
     const structHex = mc.roofColor ? new THREE.Color(mc.roofColor).getHex() : 0x334155;
     const benches = st.fondations >= 20 ? 3 : 1;
     for (let i = 0; i < benches; i++) {
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(w - i * 3.4, 1.1, d - i * 2.2), bimMat({ map: TEX.earth, color: oreHex }, zn));
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(w - i * 3.4, 1.1, d - i * 2.2), bimMat({ map: (TEX.earth || null), color: oreHex }, zn));
       bench.position.set(-i * 1.2, 0.55 + i * 1.0, 0); bench.castShadow = true; bench.receiveShadow = true; group.add(bench);
     }
     if (st.gros_oeuvre >= 20) {
@@ -2203,21 +2203,21 @@
     const river = new THREE.Mesh(new THREE.BoxGeometry(w * 0.48, 0.18, d + 4), bimMat({ color: 0x0284c7, transparent: true, opacity: 0.72 }));
     river.position.y = 0.08; group.add(river);
     [-w * 0.46, w * 0.46].forEach(ax => {
-      const abut = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.8, d * 0.65), bimMat({ map: TEX.concrete, color: deckHex }, zn));
+      const abut = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.8, d * 0.65), bimMat({ map: (TEX.concrete || null), color: deckHex }, zn));
       abut.position.set(ax, 1.9, 0); abut.castShadow = true; group.add(abut);
     });
     if (st.fondations >= 15) {
       [-w * 0.22, 0, w * 0.22].forEach(px => {
-        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 3.6, 12), bimMat({ map: TEX.concrete, color: deckHex }, zn));
+        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 3.6, 12), bimMat({ map: (TEX.concrete || null), color: deckHex }, zn));
         pier.position.set(px, 1.8, 0); pier.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, d * 0.62), bimMat({ map: TEX.concrete, color: deckHex }, zn));
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, d * 0.62), bimMat({ map: (TEX.concrete || null), color: deckHex }, zn));
         cap.position.set(px, 3.65, 0); cap.castShadow = true;
         group.add(pier, cap);
       });
     }
     if (st.gros_oeuvre >= 15) {
       const deckW = Math.max(4, (st.gros_oeuvre / 100) * w);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.65, d * 0.65), bimMat({ map: TEX.concrete, color: bType === 'mixte' ? steelHex : deckHex }, zn));
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.65, d * 0.65), bimMat({ map: (TEX.concrete || null), color: bType === 'mixte' ? steelHex : deckHex }, zn));
       deck.position.set(0, 4.2, 0); deck.castShadow = true; group.add(deck);
       // Pylônes & haubans si Pont à haubans
       if (bType === 'haubans') {
@@ -2254,11 +2254,11 @@
     const netType = mc.networkType || 'aep';
     const pipeHex = mc.pipeColor ? new THREE.Color(mc.pipeColor).getHex() : (netType === 'hta' ? 0xdc2626 : netType === 'assainissement' ? 0x92400e : netType === 'fibre' ? 0x16a34a : 0x0284c7);
 
-    const trench = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.25, 2.8), bimMat({ map: TEX.earth }, zn));
+    const trench = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.25, 2.8), bimMat({ map: (TEX.earth || null)}, zn));
     trench.position.y = 0.12; group.add(trench);
     if (st.fondations >= 15) {
       [-w * 0.35, 0, w * 0.35].forEach(mx => {
-        const mh = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.3, 12), bimMat({ map: TEX.concrete }, zn));
+        const mh = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.3, 12), bimMat({ map: (TEX.concrete || null)}, zn));
         mh.position.set(mx, 0.65, 0); mh.castShadow = true; group.add(mh);
       });
     }
@@ -2268,7 +2268,7 @@
       pipe.rotation.z = Math.PI / 2; pipe.position.y = 0.62; pipe.castShadow = true; group.add(pipe);
     }
     if (st.second_oeuvre >= 20 || st.toiture >= 20) {
-      const hta = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 2.2), bimMat({ map: TEX.concrete }, zn));
+      const hta = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 2.2), bimMat({ map: (TEX.concrete || null)}, zn));
       hta.position.set(w * 0.32, 1.1, 2.4); hta.castShadow = true; group.add(hta);
     }
   }
@@ -2277,7 +2277,7 @@
   function buildTowerCrane(g) {
     const steel = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.3, roughness: 0.5 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 2.6), new THREE.MeshStandardMaterial({ map: TEX.concrete })); base.position.y = 0.45; g.add(base);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 2.6), new THREE.MeshStandardMaterial({ map: (TEX.concrete || null)})); base.position.y = 0.45; g.add(base);
     [[-0.35,-0.35],[0.35,-0.35],[-0.35,0.35],[0.35,0.35]].forEach(([mx, mz]) => {
       const chord = new THREE.Mesh(new THREE.BoxGeometry(0.14, 14, 0.14), steel); chord.position.set(mx, 7.5, mz); chord.castShadow = true; g.add(chord);
     });
@@ -5832,7 +5832,7 @@
     const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || {};
 
     const wallHex = mats.wallColor || mats.facadeColor || mainZ.wallColor || null;
-    const openingHex = mats.openingColor || mats.doorWindowColor || mats.trimColor || mainZ.openingColor || null;
+    const openingHex = mats.openingColor || mats.doorWindowColor || mats.winColor || mats.trimColor || mainZ.openingColor || null;
     const roofHex = mainZ.roofColor || mats.roofColor || null;
     const groundHex = mats.groundColor || mats.terrainColor || null;
     const slabHex = mats.slabColor || mats.floorColor || null;
@@ -5845,53 +5845,46 @@
 
     scene.traverse((obj) => {
       if (!obj.isMesh || !obj.material) return;
-      // Ne pas altérer les meubles de l'overlay intérieur
       if (obj.parent && obj.parent.name === '__c360_interior_rooms_group') return;
 
       const nm = String(obj.name || '').toLowerCase();
       const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const isGroundPlane = obj.geometry && obj.geometry.parameters && (obj.geometry.parameters.width >= 35 || obj.geometry.parameters.depth >= 35);
 
       matList.forEach((m) => {
         if (!m || !m.color) return;
-        const hex = m.color.getHex();
         const r = m.color.r, g = m.color.g, b = m.color.b;
 
-        // 1. Toiture (vert émeraude/sarcelle par défaut ou nom contenant roof/toit)
+        // 1. Toiture
         if (roofCol && (nm.includes('roof') || nm.includes('toit') || (g > 0.45 && b > 0.40 && r < 0.35))) {
           m.color.copy(roofCol);
-          if (m.map) m.map = null;
-          m.needsUpdate = true;
+          if (m.map) { m.map = null; m.needsUpdate = true; }
           return;
         }
 
-        // 2. Portes & Fenêtres (encadrements rouges/bordeaux par défaut ou nom window/door/fenetre/porte)
+        // 2. Portes & Fenêtres
         if (openCol && (nm.includes('win') || nm.includes('door') || nm.includes('fen') || nm.includes('porte') || nm.includes('trim') || (r > 0.55 && g < 0.28 && b < 0.28))) {
           m.color.copy(openCol);
-          if (m.map) m.map = null;
-          m.needsUpdate = true;
+          if (m.map) { m.map = null; m.needsUpdate = true; }
           return;
         }
 
-        // 3. Murs / Façades (blocs gris clair/blancs texturés du bâtiment, hors sol périphérique)
-        const isGroundPlane = obj.geometry && obj.geometry.parameters && (obj.geometry.parameters.width >= 35 || obj.geometry.parameters.depth >= 35);
+        // 3. Murs / Façades du bâtiment
         if (wallCol && !isGroundPlane && (nm.includes('wall') || nm.includes('mur') || nm.includes('facade') || (r > 0.72 && g > 0.72 && b > 0.72 && obj.position.y > 0.15))) {
           m.color.copy(wallCol);
-          if (m.map) m.map = null;
-          m.needsUpdate = true;
+          if (m.map) { m.map = null; m.needsUpdate = true; }
           return;
         }
 
         // 4. Dalle / Sol du bâtiment
         if (slabCol && !isGroundPlane && (nm.includes('slab') || nm.includes('dalle') || (r > 0.55 && Math.abs(r - g) < 0.12 && obj.position.y <= 0.35 && obj.position.y >= -0.05))) {
           m.color.copy(slabCol);
-          m.needsUpdate = true;
           return;
         }
 
         // 5. Sol périphérique / terrain
         if (groundCol && isGroundPlane) {
           m.color.copy(groundCol);
-          m.needsUpdate = true;
         }
       });
     });
@@ -5900,6 +5893,41 @@
       renderer.render(scene, camera);
     }
   }
+
+  // Capture directe des 5 sélecteurs de couleur dans la modale "Matériaux, Architecture & Environnement 3D"
+  document.addEventListener('change', (ev) => {
+    const inp = ev.target;
+    if (!inp || inp.type !== 'color') return;
+    const modalRoot = inp.closest('#modalOverlay, .fixed');
+    if (!modalRoot || !String(modalRoot.textContent || '').includes('Peinture murs')) return;
+    const colorInputs = Array.from(modalRoot.querySelectorAll('input[type="color"]'));
+    const proj = (typeof getProject === 'function') ? getProject() : null;
+    if (!proj || colorInputs.length < 3) return;
+
+    proj.materials = proj.materials || {};
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
+
+    // Ordre exact de la modale : [0] Couleur toiture, [1] Peinture murs, [2] Portes/Fenêtres, [3] Couleur périphérie, [4] Couleur dalle/sol
+    if (colorInputs[0]) {
+      proj.materials.roofColor = colorInputs[0].value;
+      if (mainZ) mainZ.roofColor = colorInputs[0].value;
+    }
+    if (colorInputs[1]) {
+      proj.materials.wallColor = colorInputs[1].value;
+      if (mainZ) mainZ.wallColor = colorInputs[1].value;
+    }
+    if (colorInputs[2]) {
+      proj.materials.openingColor = colorInputs[2].value;
+      proj.materials.doorWindowColor = colorInputs[2].value;
+      if (mainZ) mainZ.openingColor = colorInputs[2].value;
+    }
+    if (colorInputs[3]) proj.materials.groundColor = colorInputs[3].value;
+    if (colorInputs[4]) proj.materials.slabColor = colorInputs[4].value;
+
+    if (typeof saveState === 'function') saveState();
+    applyProjectMaterialsTo3DScene(proj);
+  }, true);
   window.applyProjectMaterialsTo3DScene = applyProjectMaterialsTo3DScene;
 
   function openMaterialsModal() {
