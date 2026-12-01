@@ -3934,164 +3934,254 @@
     return proj.tasks;
   }
 
-  function getDetailedFloorLayout(proj, zone, floorNum = 1) {
-    const bW = Math.max(8, Number((zone && zone.w) || 15));
-    const bD = Math.max(7, Number((zone && zone.d) || 11));
-    const style = String((zone && zone.archStyle) || '').toLowerCase();
-    const pType = String((proj && proj.type) || '').toLowerCase();
-    const flTotal = Math.max(1, Number((zone && zone.floors) || (proj && proj.floors) || 1));
+  function detectArchitecturalTypology(proj, mainZ) {
+    const raw = [
+      proj && proj.archModelLabel,
+      mainZ && mainZ.modelLabel,
+      mainZ && mainZ.archStyle,
+      mainZ && mainZ.subType,
+      proj && proj.subType,
+      proj && proj.name
+    ].filter(Boolean).join(' ').toLowerCase();
 
-    let rooms = [];
-    if (style.includes('entrepot') || style.includes('industriel') || pType.includes('industriel')) {
-      rooms = [
-        { name: 'Nef Logistique & Rayonnage', kind: 'hall', zoneGroup: 'Exploitation', x: 0.0, y: 0.0, w: 0.66, h: 0.75, desc: 'Zone de stockage grande hauteur & allées chariots' },
-        { name: 'Quai Expédition / Réception', kind: 'garage', zoneGroup: 'Logistique', x: 0.0, y: 0.75, w: 0.66, h: 0.25, desc: 'Sas poids lourds & portes sectionnelles motorisées' },
-        { name: 'Bureaux Exploitation', kind: 'office', zoneGroup: 'Administration', x: 0.66, y: 0.0, w: 0.34, h: 0.35, desc: 'Postes dispatch, archives & salle briefing' },
-        { name: 'Local Technique TGBT', kind: 'tech', zoneGroup: 'Technique', x: 0.66, y: 0.35, w: 0.34, h: 0.35, desc: 'Armoires électriques, groupe secours & sécurité incendie' },
-        { name: 'Vestiaires & Sanitaires', kind: 'bath', zoneGroup: 'Personnel', x: 0.66, y: 0.70, w: 0.34, h: 0.30, desc: 'Sanitaires H/F, vestiaires & point d\'eau' }
-      ];
-    } else if (style.includes('glass') || style.includes('bureau') || style.includes('civic') || style.includes('hospital')) {
-      if (floorNum === 1) {
-        rooms = [
-          { name: 'Parvis & Hall d\'Accueil', kind: 'hall', zoneGroup: 'Accueil', x: 0.0, y: 0.60, w: 0.42, h: 0.40, desc: 'Banque réception, contrôle d\'accès & attente' },
-          { name: 'Plateau Open-Space Principal', kind: 'living', zoneGroup: 'Activité', x: 0.0, y: 0.0, w: 0.56, h: 0.60, desc: 'Espace principal modulable éclairé sur façade' },
-          { name: 'Salle de Conseil / Réunion', kind: 'dining', zoneGroup: 'Réunion', x: 0.56, y: 0.0, w: 0.44, h: 0.40, desc: 'Salle conférence équipée audiovisuel' },
-          { name: 'Noyau Escalier & Ascenseur', kind: 'stairs', zoneGroup: 'Circulation', x: 0.42, y: 0.60, w: 0.22, h: 0.40, desc: 'Cage d\'escalier encloisonnée & gaine ascenseur' },
-          { name: 'Bureaux Direction', kind: 'office', zoneGroup: 'Direction', x: 0.64, y: 0.40, w: 0.36, h: 0.36, desc: 'Bureaux cloisonnés vitrés & reprographie' },
-          { name: 'Sanitaires PMR & Local IT', kind: 'bath', zoneGroup: 'Services', x: 0.64, y: 0.76, w: 0.36, h: 0.24, desc: 'Sanitaires accessibles & baie brassage VDI' }
+    if (raw.includes('hôtel') || raw.includes('hotel') || raw.includes('auberge') || raw.includes('resort')) {
+      return 'hotel';
+    }
+    if (raw.includes('admin') || raw.includes('mairie') || raw.includes('minist') || raw.includes('préfecture') || raw.includes('prefecture') || raw.includes('institution')) {
+      return 'administrative';
+    }
+    if (raw.includes('commercial') || raw.includes('boutique') || raw.includes('magasin') || raw.includes('mall') || raw.includes('supermarché')) {
+      return 'commercial';
+    }
+    if (raw.includes('entrep') || raw.includes('industriel') || raw.includes('usine') || raw.includes('hangar') || raw.includes('logistique')) {
+      return 'industrial';
+    }
+    if (raw.includes('hôpital') || raw.includes('hopital') || raw.includes('clinique') || raw.includes('santé') || raw.includes('dispensaire')) {
+      return 'hospital';
+    }
+    if (raw.includes('école') || raw.includes('ecole') || raw.includes('université') || raw.includes('lycée') || raw.includes('collège') || raw.includes('formation')) {
+      return 'school';
+    }
+    if (raw.includes('tour') || raw.includes('glass') || raw.includes('bureau') || raw.includes('tertiaire') || raw.includes('siège')) {
+      return 'office_tower';
+    }
+    if (raw.includes('immeuble') || raw.includes('collectif') || raw.includes('résidence') || raw.includes('appartement')) {
+      return 'apartment_building';
+    }
+    if (raw.includes('triplex') || raw.includes('r+2')) {
+      return 'villa_triplex';
+    }
+    if (raw.includes('duplex') || raw.includes('r+1')) {
+      return 'villa_duplex';
+    }
+    return 'villa_plain_pied';
+  }
+
+  function getDetailedFloorLayout(proj, mainZ, floor = 1) {
+    const bW = Math.max(8, Number(mainZ.w) || 15);
+    const bD = Math.max(7, Number(mainZ.d) || 11);
+    const flCount = Math.max(1, Number(mainZ.floors) || Number(proj.floors) || 1);
+    const typo = detectArchitecturalTypology(proj, mainZ);
+    const prefix = 'P' + floor + '.';
+    let templates = [];
+
+    if (typo === 'hotel') {
+      if (floor === 1) {
+        templates = [
+          { code: prefix + '01', name: 'Hall Réception & Conciergerie Hôtel', zone: 'Accueil', kind: 'reception', x: 0.00, y: 0.62, w: 0.42, h: 0.38, desc: 'Comptoir check-in/out, conciergerie et salon d’accueil clients' },
+          { code: prefix + '02', name: 'Restaurant & Salle Petit-Déjeuner', zone: 'Restauration', kind: 'dining', x: 0.00, y: 0.00, w: 0.48, h: 0.62, desc: 'Salle de restauration 40 couverts et buffet petit-déjeuner' },
+          { code: prefix + '03', name: 'Cuisine Professionnelle Hôtelière', zone: 'Services', kind: 'kitchen', x: 0.48, y: 0.00, w: 0.30, h: 0.42, desc: 'Cuisine chaude, chambre froide et plonge' },
+          { code: prefix + '04', name: 'Escalier Principal & Ascenseur Clients', zone: 'Circulation', kind: 'stairs', x: 0.42, y: 0.62, w: 0.22, h: 0.38, desc: 'Accès vertical vers les étages de chambres' },
+          { code: prefix + '05', name: 'Lounge Bar & Salon Détente', zone: 'Détente', kind: 'living', x: 0.78, y: 0.00, w: 0.22, h: 0.62, desc: 'Espace bar-lounge et salon VIP' },
+          { code: prefix + '06', name: 'Bagagerie, Administration & Sanitaires', zone: 'Services', kind: 'bath', x: 0.64, y: 0.62, w: 0.36, h: 0.38, desc: 'Consigne bagages, bureau réservation et sanitaires hall' }
         ];
       } else {
-        rooms = [
-          { name: 'Plateau Bureaux Collaboratifs', kind: 'living', zoneGroup: 'Activité', x: 0.0, y: 0.0, w: 0.58, h: 0.54, desc: 'Postes de travail & alcôves acoustiques' },
-          { name: 'Bureaux Cadres & Direction', kind: 'office', zoneGroup: 'Direction', x: 0.58, y: 0.0, w: 0.42, h: 0.48, desc: 'Bureaux individuels sur façade' },
-          { name: 'Palier, Escalier & Ascenseur', kind: 'stairs', zoneGroup: 'Circulation', x: 0.40, y: 0.54, w: 0.22, h: 0.46, desc: 'Circulation verticale étage R+' + (floorNum - 1) },
-          { name: 'Salle Projet & Tisanerie', kind: 'dining', zoneGroup: 'Réunion', x: 0.0, y: 0.54, w: 0.40, h: 0.46, desc: 'Espace réunion & pause café' },
-          { name: 'Sanitaires & Gaine Technique', kind: 'bath', zoneGroup: 'Services', x: 0.62, y: 0.48, w: 0.38, h: 0.52, desc: 'Blocs sanitaires étage & colonne humide' }
+        templates = [
+          { code: prefix + '01', name: 'Chambre Hôtel 101 (Standard Twin)', zone: 'Hébergement', kind: 'bedroom', x: 0.00, y: 0.00, w: 0.33, h: 0.41, desc: 'Chambre hôtelière avec lit double, bureau et salle d’eau' },
+          { code: prefix + '02', name: 'Chambre Hôtel 102 (Double Confort)', zone: 'Hébergement', kind: 'bedroom', x: 0.33, y: 0.00, w: 0.33, h: 0.41, desc: 'Chambre double climatisée avec rangement et SDB privative' },
+          { code: prefix + '03', name: 'Suite Junior Hôtel 103', zone: 'Hébergement', kind: 'bedroom', x: 0.66, y: 0.00, w: 0.34, h: 0.41, desc: 'Suite avec coin salon privé et salle de bain complète' },
+          { code: prefix + '04', name: 'Couloir Central Hôtel & Ascenseur', zone: 'Circulation', kind: 'stairs', x: 0.00, y: 0.41, w: 1.00, h: 0.18, desc: 'Dégagement central desservant les chambres de l’étage' },
+          { code: prefix + '05', name: 'Chambre Hôtel 104 (Standard)', zone: 'Hébergement', kind: 'bedroom', x: 0.00, y: 0.59, w: 0.33, h: 0.41, desc: 'Chambre avec salle d’eau intégrée' },
+          { code: prefix + '06', name: 'Chambre Hôtel 105 (Double)', zone: 'Hébergement', kind: 'bedroom', x: 0.33, y: 0.59, w: 0.33, h: 0.41, desc: 'Chambre double sur façade' },
+          { code: prefix + '07', name: 'Office Lingerie & Chambre 106', zone: 'Services', kind: 'bath', x: 0.66, y: 0.59, w: 0.34, h: 0.41, desc: 'Office d’étage gouvernante et local linge propre/sale' }
         ];
       }
-    } else if (flTotal === 1) {
-      rooms = [
-        { name: 'Véranda d\'Entrée Couverte', kind: 'porch', zoneGroup: 'Extérieur', x: 0.0, y: 0.75, w: 0.34, h: 0.25, desc: 'Porche d\'accueil couvert avec colonnade' },
-        { name: 'Hall & Vestiaire Entrée', kind: 'hall', zoneGroup: 'Jour', x: 0.34, y: 0.75, w: 0.24, h: 0.25, desc: 'Dégagement entrée avec placard intégré' },
-        { name: 'Grand Séjour / Salon', kind: 'living', zoneGroup: 'Jour', x: 0.0, y: 0.32, w: 0.44, h: 0.43, desc: 'Pièce de vie lumineuse avec baie vitrée sur terrasse' },
-        { name: 'Salle à Manger', kind: 'dining', zoneGroup: 'Jour', x: 0.0, y: 0.0, w: 0.35, h: 0.32, desc: 'Espace repas traversant ouvert sur cuisine' },
-        { name: 'Cuisine Îlot & Cellier', kind: 'kitchen', zoneGroup: 'Jour', x: 0.35, y: 0.0, w: 0.27, h: 0.32, desc: 'Plan en L, îlot central, garde-manger & buanderie' },
-        { name: 'Dégagement Nuit', kind: 'hall', zoneGroup: 'Circulation', x: 0.44, y: 0.32, w: 0.18, h: 0.43, desc: 'Sas acoustique séparant espace jour et chambres' },
-        { name: 'Suite Parentale + Dressing', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.62, y: 0.0, w: 0.38, h: 0.42, desc: 'Chambre principale lit King-size + dressing walk-in' },
-        { name: 'Salle d\'Eau Privée Suite', kind: 'bath', zoneGroup: 'Nuit', x: 0.62, y: 0.42, w: 0.38, h: 0.19, desc: 'Double vasque, douche à l\'italienne & WC suspendu' },
-        { name: 'Chambre 2 + Salle d\'Eau', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.62, y: 0.61, w: 0.38, h: 0.39, desc: 'Chambre secondaire avec placard & sanitaires' }
+    } else if (typo === 'administrative') {
+      if (floor === 1) {
+        templates = [
+          { code: prefix + '01', name: 'Hall Public & Guichets d’Accueil', zone: 'Public', kind: 'reception', x: 0.00, y: 0.60, w: 0.46, h: 0.40, desc: 'Accueil des usagers, orientation et guichets de renseignements' },
+          { code: prefix + '02', name: 'Bureau État Civil & Légalisation', zone: 'Administration', kind: 'openspace', x: 0.00, y: 0.00, w: 0.36, h: 0.60, desc: 'Postes agents administratifs et traitement des dossiers' },
+          { code: prefix + '03', name: 'Bureau Courrier & Régie', zone: 'Administration', kind: 'office', x: 0.36, y: 0.00, w: 0.30, h: 0.36, desc: 'Enregistrement du courrier départ/arrivée et régie' },
+          { code: prefix + '04', name: 'Escalier Officiel & Hall Central', zone: 'Circulation', kind: 'stairs', x: 0.46, y: 0.36, w: 0.20, h: 0.64, desc: 'Circulation verticale vers les cabinets et directions' },
+          { code: prefix + '05', name: 'Salle des Archives Sécurisée', zone: 'Archives', kind: 'warehouse', x: 0.66, y: 0.00, w: 0.34, h: 0.56, desc: 'Rayonnages haute densité et conservation des registres' },
+          { code: prefix + '06', name: 'Poste Sécurité & Sanitaires Publics', zone: 'Services', kind: 'bath', x: 0.66, y: 0.56, w: 0.34, h: 0.44, desc: 'Contrôle d’accès et sanitaires usagers/personnel' }
+        ];
+      } else {
+        templates = [
+          { code: prefix + '01', name: 'Bureau du Directeur / Cabinet', zone: 'Direction', kind: 'office', x: 0.00, y: 0.00, w: 0.38, h: 0.48, desc: 'Bureau de direction avec espace entretien' },
+          { code: prefix + '02', name: 'Secrétariat de Direction & Attente', zone: 'Direction', kind: 'reception', x: 0.00, y: 0.48, w: 0.38, h: 0.52, desc: 'Secrétariat particulier et salon d’attente officiel' },
+          { code: prefix + '03', name: 'Couloir & Palier Administratif', zone: 'Circulation', kind: 'stairs', x: 0.38, y: 0.00, w: 0.18, h: 1.00, desc: 'Distribution des bureaux et accès escalier' },
+          { code: prefix + '04', name: 'Salle de Conseil & Conférence', zone: 'Réunion', kind: 'meeting', x: 0.56, y: 0.00, w: 0.44, h: 0.54, desc: 'Grande table de délibération 16 places et visioconférence' },
+          { code: prefix + '05', name: 'Bureaux Chefs de Service & Reprographie', zone: 'Administration', kind: 'openspace', x: 0.56, y: 0.54, w: 0.44, h: 0.46, desc: 'Bureaux cadres, impression et sanitaires d’étage' }
+        ];
+      }
+    } else if (typo === 'commercial') {
+      templates = [
+        { code: prefix + '01', name: 'Boutique Principale / Showroom', zone: 'Commerce', kind: 'openspace', x: 0.00, y: 0.00, w: 0.42, h: 0.58, desc: 'Surface de vente principale avec vitrine sur mail' },
+        { code: prefix + '02', name: 'Galerie & Mail Piéton Central', zone: 'Circulation', kind: 'stairs', x: 0.42, y: 0.00, w: 0.18, h: 1.00, desc: 'Allée commerciale centrale et accès niveaux' },
+        { code: prefix + '03', name: 'Boutique Prêt-à-Porter / Tech', zone: 'Commerce', kind: 'openspace', x: 0.60, y: 0.00, w: 0.40, h: 0.46, desc: 'Cellule commerciale avec cabines et comptoir' },
+        { code: prefix + '04', name: 'Espace Café & Restauration Rapide', zone: 'Restauration', kind: 'dining', x: 0.00, y: 0.58, w: 0.42, h: 0.42, desc: 'Comptoir café et tables consommateurs' },
+        { code: prefix + '05', name: 'Réserve Marchandises & Sanitaires', zone: 'Services', kind: 'warehouse', x: 0.60, y: 0.46, w: 0.40, h: 0.54, desc: 'Stockage arrière-boutique et bloc sanitaire public' }
       ];
-    } else if (floorNum === 1) {
-      rooms = [
-        { name: 'Garage Couvert & Cellier', kind: 'garage', zoneGroup: 'Annexe', x: 0.0, y: 0.0, w: 0.32, h: 0.44, desc: 'Stationnement véhicule + accès direct cellier cuisine' },
-        { name: 'Véranda & Porche Entrée', kind: 'porch', zoneGroup: 'Extérieur', x: 0.0, y: 0.74, w: 0.36, h: 0.26, desc: 'Terrasse d\'entrée couverte façade principale' },
-        { name: 'Grand Séjour / Salon', kind: 'living', zoneGroup: 'Jour', x: 0.0, y: 0.44, w: 0.46, h: 0.30, desc: 'Salon familial avec grandes baies vitrées' },
-        { name: 'Cuisine Équipée & Îlot', kind: 'kitchen', zoneGroup: 'Jour', x: 0.32, y: 0.0, w: 0.32, h: 0.26, desc: 'Cuisine moderne avec îlot repas & arrière-cuisine' },
-        { name: 'Salle à Manger', kind: 'dining', zoneGroup: 'Jour', x: 0.32, y: 0.26, w: 0.32, h: 0.18, desc: 'Espace réception attenant au séjour' },
-        { name: 'Hall & Escalier Principal', kind: 'stairs', zoneGroup: 'Circulation', x: 0.46, y: 0.44, w: 0.22, h: 0.34, desc: 'Hall central, vide sur séjour & volée escalier R+1' },
-        { name: 'WC Visiteurs & Vestiaire', kind: 'bath', zoneGroup: 'Jour', x: 0.36, y: 0.78, w: 0.32, h: 0.22, desc: 'Sanitaires invités & placard d\'entrée' },
-        { name: 'Chambre Amis / Bureau RDC', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.64, y: 0.0, w: 0.36, h: 0.56, desc: 'Chambre autonome RDC avec rangement mural' },
-        { name: 'Salle d\'Eau RDC', kind: 'bath', zoneGroup: 'Nuit', x: 0.68, y: 0.56, w: 0.32, h: 0.44, desc: 'Douche, lavabo & WC privatif RDC' }
+    } else if (typo === 'industrial') {
+      templates = [
+        { code: prefix + '01', name: 'Nef Principale de Stockage & Racks', zone: 'Logistique', kind: 'warehouse', x: 0.00, y: 0.00, w: 0.66, h: 0.72, desc: 'Grande halle haute portée avec rayonnages palettes et allées chariots' },
+        { code: prefix + '02', name: 'Quai d’Expédition & Réception', zone: 'Logistique', kind: 'loading_dock', x: 0.00, y: 0.72, w: 0.66, h: 0.28, desc: 'Aire de manœuvre, portes sectionnelles et contrôle marchandises' },
+        { code: prefix + '03', name: 'Bureau Exploitation & Dispatching', zone: 'Admin', kind: 'office', x: 0.66, y: 0.00, w: 0.34, h: 0.38, desc: 'Postes de supervision logistique avec vue sur la nef' },
+        { code: prefix + '04', name: 'Atelier Maintenance & Outillage', zone: 'Technique', kind: 'workshop', x: 0.66, y: 0.38, w: 0.34, h: 0.34, desc: 'Établis techniques, pièces de rechange et bancs de contrôle' },
+        { code: prefix + '05', name: 'Local TGBT, Compresseurs & Vestiaires', zone: 'Services', kind: 'tech', x: 0.66, y: 0.72, w: 0.34, h: 0.28, desc: 'Armoires électriques haute puissance et sanitaires personnel' }
       ];
-    } else if (floorNum === 2) {
-      rooms = [
-        { name: 'Suite Parentale', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.0, y: 0.0, w: 0.46, h: 0.52, desc: 'Suite parentale spacieuse avec coin lecture' },
-        { name: 'Dressing & SDB Suite', kind: 'bath', zoneGroup: 'Nuit', x: 0.0, y: 0.52, w: 0.34, h: 0.48, desc: 'Dressing double, baignoire, douche & double vasque' },
-        { name: 'Balcon / Loggia Façade', kind: 'porch', zoneGroup: 'Extérieur', x: 0.34, y: 0.76, w: 0.36, h: 0.24, desc: 'Terrasse haute avec garde-corps vitré' },
-        { name: 'Palier & Escalier R+1', kind: 'stairs', zoneGroup: 'Circulation', x: 0.46, y: 0.36, w: 0.24, h: 0.40, desc: 'Distribution étage R+1 & accès niveau supérieur' },
-        { name: 'Chambre 2 (Enfant)', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.46, y: 0.0, w: 0.54, h: 0.36, desc: 'Chambre avec placard intégré & bureau' },
-        { name: 'Chambre 3 (Enfant / Amis)', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.70, y: 0.36, w: 0.30, h: 0.40, desc: 'Chambre lumineuse avec rangement' },
-        { name: 'Salle d\'Eau Étage R+1', kind: 'bath', zoneGroup: 'Nuit', x: 0.70, y: 0.76, w: 0.30, h: 0.24, desc: 'Salle d\'eau commune étage & lingerie' }
+    } else if (typo === 'office_tower') {
+      if (floor === 1) {
+        templates = [
+          { code: prefix + '01', name: 'Hall d’Accueil Prestataire & Réception', zone: 'Accueil', kind: 'reception', x: 0.00, y: 0.64, w: 0.64, h: 0.36, desc: 'Banque d’accueil vitrée, contrôle d’accès et salon d’attente' },
+          { code: prefix + '02', name: 'Noyau Central (Ascenseurs & Escalier)', zone: 'Circulation', kind: 'stairs', x: 0.40, y: 0.32, w: 0.24, h: 0.32, desc: 'Batterie d’ascenseurs panoramiques et escalier de secours encloisonné' },
+          { code: prefix + '03', name: 'Open-Space Service Client & Guichets', zone: 'Tertiaire', kind: 'openspace', x: 0.00, y: 0.00, w: 0.40, h: 0.64, desc: 'Postes de travail collaboratifs en façade vitrée' },
+          { code: prefix + '04', name: 'Salle de Conférence & Conseil', zone: 'Réunion', kind: 'meeting', x: 0.64, y: 0.00, w: 0.36, h: 0.56, desc: 'Table de conseil 14 places avec écran visio et acoustique' },
+          { code: prefix + '05', name: 'Local Serveurs IT & Sanitaires RDC', zone: 'Services', kind: 'bath', x: 0.64, y: 0.56, w: 0.36, h: 0.44, desc: 'Baies informatiques climatisées et bloc sanitaire PMR' }
+        ];
+      } else {
+        templates = [
+          { code: prefix + '01', name: 'Open-Space Nord (24 Postes)', zone: 'Tertiaire', kind: 'openspace', x: 0.00, y: 0.00, w: 0.62, h: 0.50, desc: 'Plateau paysager lumineux sur mur-rideau avec îlots bureaux' },
+          { code: prefix + '02', name: 'Open-Space Sud & Espace Agile', zone: 'Tertiaire', kind: 'openspace', x: 0.00, y: 0.50, w: 0.62, h: 0.50, desc: 'Plateau opérationnel avec bulles de concentration' },
+          { code: prefix + '03', name: 'Noyau Ascenseurs & Palier Étage', zone: 'Circulation', kind: 'stairs', x: 0.40, y: 0.34, w: 0.22, h: 0.32, desc: 'Distribution verticale et gaines techniques' },
+          { code: prefix + '04', name: 'Bureau Direction & Salle Réunion', zone: 'Direction', kind: 'meeting', x: 0.62, y: 0.00, w: 0.38, h: 0.58, desc: 'Bureau exécutif vitré et salle de réunion d’étage' },
+          { code: prefix + '05', name: 'Tisanerie / Cafétéria & Sanitaires', zone: 'Services', kind: 'bath', x: 0.62, y: 0.58, w: 0.38, h: 0.42, desc: 'Espace détente collaborateurs et sanitaires hommes/femmes' }
+        ];
+      }
+    } else if (typo === 'apartment_building') {
+      templates = [
+        { code: prefix + '01', name: 'Appt A — Séjour & Balcon Façade', zone: 'Appt A', kind: 'living', x: 0.00, y: 0.52, w: 0.40, h: 0.48, desc: 'Séjour traversant avec accès balcon filant' },
+        { code: prefix + '02', name: 'Appt A — Cuisine & Salle d’Eau', zone: 'Appt A', kind: 'kitchen', x: 0.00, y: 0.26, w: 0.40, h: 0.26, desc: 'Cuisine équipée et salle d’eau complète' },
+        { code: prefix + '03', name: 'Appt A — Chambre Principale', zone: 'Appt A', kind: 'bedroom', x: 0.00, y: 0.00, w: 0.40, h: 0.26, desc: 'Chambre double avec placard intégré' },
+        { code: prefix + '04', name: 'Palier Commun, Escalier & Ascenseur', zone: 'Circulation', kind: 'stairs', x: 0.40, y: 0.00, w: 0.20, h: 1.00, desc: 'Distribution commune desservant les 2 logements du palier' },
+        { code: prefix + '05', name: 'Appt B — Séjour & Balcon Façade', zone: 'Appt B', kind: 'living', x: 0.60, y: 0.52, w: 0.40, h: 0.48, desc: 'Séjour lumineux avec baie vitrée sur balcon' },
+        { code: prefix + '06', name: 'Appt B — Cuisine & Salle d’Eau', zone: 'Appt B', kind: 'kitchen', x: 0.60, y: 0.26, w: 0.40, h: 0.26, desc: 'Cuisine moderne et sanitaires complets' },
+        { code: prefix + '07', name: 'Appt B — Chambre Principale', zone: 'Appt B', kind: 'bedroom', x: 0.60, y: 0.00, w: 0.40, h: 0.26, desc: 'Chambre avec rangement mural' }
+      ];
+    } else if (typo === 'hospital' || typo === 'school') {
+      const isHosp = typo === 'hospital';
+      templates = [
+        { code: prefix + '01', name: isHosp ? 'Accueil Urgences & Admissions' : 'Hall Accueil & Administration', zone: 'Accueil', kind: 'reception', x: 0.00, y: 0.60, w: 0.34, h: 0.40, desc: isHosp ? 'Tri patients, secrétariat médical et attente' : 'Secrétariat, direction et salle des professeurs' },
+        { code: prefix + '02', name: isHosp ? 'Salle de Consultation & Soins 1' : 'Salle de Classe / Cours N°1', zone: 'Activité', kind: isHosp ? 'bedroom' : 'openspace', x: 0.00, y: 0.00, w: 0.34, h: 0.42, desc: isHosp ? 'Box médical équipé avec lit d’examen' : 'Salle pédagogique 36 places avec tableau numérique' },
+        { code: prefix + '03', name: 'Circulation Centrale & Escalier', zone: 'Circulation', kind: 'stairs', x: 0.34, y: 0.00, w: 0.16, h: 1.00, desc: 'Dégagement large PMR et volée d’escalier' },
+        { code: prefix + '04', name: isHosp ? 'Salle d’Hospitalisation / Soins 2' : 'Salle de Classe / Laboratoire N°2', zone: 'Activité', kind: isHosp ? 'bedroom' : 'openspace', x: 0.50, y: 0.00, w: 0.50, h: 0.44, desc: isHosp ? 'Unité de soins avec lits médicalisés' : 'Salle équipée de paillasses et postes informatiques' },
+        { code: prefix + '05', name: isHosp ? 'Bloc Imagerie / Pharmacie' : 'Bibliothèque / Salle Multimédia', zone: 'Spécialisé', kind: 'meeting', x: 0.50, y: 0.60, w: 0.30, h: 0.40, desc: isHosp ? 'Équipement technique et stockage médical' : 'Espace documentaire et tables de lecture' },
+        { code: prefix + '06', name: 'Bloc Sanitaire & Vestiaires', zone: 'Services', kind: 'bath', x: 0.80, y: 0.60, w: 0.20, h: 0.40, desc: 'Sanitaires collectifs accessibles PMR' }
+      ];
+    } else if (floor === 1) {
+      templates = [
+        { code: prefix + '01', name: 'Garage Couvert & Cellier', zone: 'Annexe', kind: 'garage', x: 0.00, y: 0.00, w: 0.32, h: 0.44, desc: 'Stationnement véhicule + accès direct cellier cuisine' },
+        { code: prefix + '02', name: 'Véranda & Porche Entrée', zone: 'Extérieur', kind: 'porch', x: 0.00, y: 0.74, w: 0.36, h: 0.26, desc: 'Terrasse d’entrée couverte à colonnes en façade principale' },
+        { code: prefix + '03', name: 'Grand Séjour / Salon', zone: 'Jour', kind: 'living', x: 0.00, y: 0.44, w: 0.46, h: 0.30, desc: 'Salon familial lumineux avec grandes baies vitrées' },
+        { code: prefix + '04', name: 'Cuisine Équipée & Îlot', zone: 'Jour', kind: 'kitchen', x: 0.32, y: 0.00, w: 0.32, h: 0.26, desc: 'Cuisine moderne avec îlot repas et plan quartz' },
+        { code: prefix + '05', name: 'Salle à Manger', zone: 'Jour', kind: 'dining', x: 0.32, y: 0.26, w: 0.32, h: 0.18, desc: 'Espace réception 6 couverts attenant au séjour' },
+        { code: prefix + '06', name: 'Hall & Escalier Principal', zone: 'Circulation', kind: 'stairs', x: 0.46, y: 0.44, w: 0.22, h: 0.34, desc: flCount > 1 ? 'Hall central et volée d’escalier vers R+1' : 'Hall central de distribution jour/nuit' },
+        { code: prefix + '07', name: 'WC Visiteurs & Vestiaire', zone: 'Jour', kind: 'bath', x: 0.36, y: 0.78, w: 0.32, h: 0.22, desc: 'Sanitaires invités & placard d’entrée' },
+        { code: prefix + '08', name: 'Chambre Amis / Bureau RDC', zone: 'Nuit', kind: 'bedroom', x: 0.64, y: 0.00, w: 0.36, h: 0.56, desc: 'Chambre autonome RDC avec lit double et rangement' },
+        { code: prefix + '09', name: 'Salle d’Eau RDC', zone: 'Nuit', kind: 'bath', x: 0.68, y: 0.56, w: 0.32, h: 0.44, desc: 'Douche italienne, meuble vasque & WC privatif RDC' }
+      ];
+    } else if (floor === 2) {
+      templates = [
+        { code: prefix + '01', name: 'Suite Parentale', zone: 'Nuit', kind: 'bedroom', x: 0.00, y: 0.00, w: 0.46, h: 0.52, desc: 'Suite parentale spacieuse avec lit king-size' },
+        { code: prefix + '02', name: 'Dressing & SDB Suite', zone: 'Nuit', kind: 'bath', x: 0.00, y: 0.52, w: 0.34, h: 0.48, desc: 'Dressing double, baignoire, douche & double vasque' },
+        { code: prefix + '03', name: 'Balcon / Loggia Façade', zone: 'Extérieur', kind: 'porch', x: 0.34, y: 0.76, w: 0.36, h: 0.24, desc: 'Terrasse haute en façade avec garde-corps vitré' },
+        { code: prefix + '04', name: 'Palier & Escalier R+1', zone: 'Circulation', kind: 'stairs', x: 0.46, y: 0.36, w: 0.24, h: 0.40, desc: 'Distribution étage R+1 & trémie escalier' },
+        { code: prefix + '05', name: 'Chambre 2 (Enfant)', zone: 'Nuit', kind: 'bedroom', x: 0.46, y: 0.00, w: 0.54, h: 0.36, desc: 'Chambre lumineuse avec placard intégré' },
+        { code: prefix + '06', name: 'Chambre 3 (Enfant / Amis)', zone: 'Nuit', kind: 'bedroom', x: 0.70, y: 0.36, w: 0.30, h: 0.40, desc: 'Chambre secondaire avec rangement mural' },
+        { code: prefix + '07', name: 'Salle d’Eau Étage R+1', zone: 'Nuit', kind: 'bath', x: 0.70, y: 0.76, w: 0.30, h: 0.24, desc: 'Salle d’eau commune étage & lingerie' }
       ];
     } else {
-      rooms = [
-        { name: 'Salon Privatif / Penthouse', kind: 'living', zoneGroup: 'Jour', x: 0.0, y: 0.0, w: 0.54, h: 0.54, desc: 'Salon panoramique R+' + (floorNum - 1) + ' avec baie vitrée' },
-        { name: 'Terrasse Panoramique', kind: 'porch', zoneGroup: 'Extérieur', x: 0.0, y: 0.54, w: 0.54, h: 0.46, desc: 'Terrasse toit accessible & pergola' },
-        { name: 'Palier & Cage Escalier', kind: 'stairs', zoneGroup: 'Circulation', x: 0.54, y: 0.42, w: 0.18, h: 0.34, desc: 'Arrivée escalier niveau R+' + (floorNum - 1) },
-        { name: 'Suite Panoramique / Studio', kind: 'bedroom', zoneGroup: 'Nuit', x: 0.54, y: 0.0, w: 0.46, h: 0.42, desc: 'Chambre supérieure avec vue dégagée' },
-        { name: 'Salle d\'Eau & Buanderie', kind: 'bath', zoneGroup: 'Services', x: 0.72, y: 0.42, w: 0.28, h: 0.58, desc: 'Sanitaires complets & local buanderie' }
+      templates = [
+        { code: prefix + '01', name: 'Salon Privatif / Penthouse', zone: 'Jour', kind: 'living', x: 0.00, y: 0.00, w: 0.54, h: 0.54, desc: 'Salon panoramique R+2 avec grandes baies vitrées' },
+        { code: prefix + '02', name: 'Terrasse Panoramique & Pergola', zone: 'Extérieur', kind: 'porch', x: 0.00, y: 0.54, w: 0.54, h: 0.46, desc: 'Terrasse toit accessible sous pergola bois' },
+        { code: prefix + '03', name: 'Palier & Cage Escalier R+2', zone: 'Circulation', kind: 'stairs', x: 0.54, y: 0.42, w: 0.18, h: 0.34, desc: 'Arrivée escalier niveau R+2' },
+        { code: prefix + '04', name: 'Suite Panoramique / Studio', zone: 'Nuit', kind: 'bedroom', x: 0.54, y: 0.00, w: 0.46, h: 0.42, desc: 'Chambre supérieure avec vue dégagée' },
+        { code: prefix + '05', name: 'Salle d’Eau & Buanderie', zone: 'Services', kind: 'bath', x: 0.72, y: 0.42, w: 0.28, h: 0.58, desc: 'Sanitaires complets & local buanderie' }
       ];
     }
 
-    // Ne remplacer les noms que si l'utilisateur a saisi de vrais noms personnalisés (ignorer les libellés génériques "Espace 1", "Espace 2", "Hall / Salon")
-    const genericLabels = ['espace 1', 'espace 2', 'espace 3', 'hall / salon', 'bureau / chambre', 'sanitaires', 'pièce 1', 'pièce 2'];
-    if (zone && Array.isArray(zone.rooms) && zone.rooms.length > 0) {
-      zone.rooms.forEach((customRm, idx) => {
-        if (rooms[idx]) {
-          const rawName = typeof customRm === 'string' ? customRm : ((customRm && customRm.name) || '');
-          if (rawName && !genericLabels.includes(rawName.trim().toLowerCase())) {
-            rooms[idx].name = rawName.trim();
-            if (typeof customRm === 'object' && customRm && customRm.desc) rooms[idx].desc = customRm.desc;
-          }
-        }
-      });
-    }
+    // Intégration précise des pièces ajoutées manuellement par l'utilisateur pour cet étage (floor) et cette position
+    const allCustom = Array.isArray(mainZ.rooms) ? mainZ.rooms : [];
+    const customForThisFloor = allCustom.filter((cr) => {
+      if (!cr || !cr.isUserAdded) return false;
+      const targetFl = Math.max(1, Number(cr.floor) || 1);
+      return targetFl === floor;
+    });
 
-    return {
-      bW,
-      bD,
-      rooms: rooms.map((r, i) => {
-        const dimW = Number((r.w * bW).toFixed(2));
-        const dimD = Number((r.h * bD).toFixed(2));
-        return {
-          ...r,
-          code: 'P' + floorNum + '.' + String(i + 1).padStart(2, '0'),
-          dimW,
-          dimD,
-          areaM2: Number((dimW * dimD).toFixed(1))
-        };
-      })
-    };
-  }
+    customForThisFloor.forEach((cr) => {
+      const pos = String(cr.sector || 'SE').toUpperCase();
+      const anchorPt = pos === 'NO' ? { x: 0.15, y: 0.15 }
+        : pos === 'NE' ? { x: 0.85, y: 0.15 }
+        : pos === 'SO' ? { x: 0.15, y: 0.85 }
+        : pos === 'CENTRE' ? { x: 0.50, y: 0.50 }
+        : { x: 0.85, y: 0.85 };
 
-  function getArchitecturalRoomsForZone(proj, zone, floorNum = 1) {
-    return getDetailedFloorLayout(proj, zone, floorNum).rooms;
-  }
+      let hostIdx = templates.findIndex(t =>
+        anchorPt.x >= t.x && anchorPt.x <= t.x + t.w &&
+        anchorPt.y >= t.y && anchorPt.y <= t.y + t.h &&
+        t.w >= 0.22 && t.h >= 0.22
+      );
+      if (hostIdx === -1) {
+        hostIdx = templates.reduce((bestI, t, i, arr) => (t.w * t.h > arr[bestI].w * arr[bestI].h ? i : bestI), 0);
+      }
 
-  function drawDimensionLine(ctx, x1, y1, x2, y2, label, offset = 20) {
-    ctx.save();
-    ctx.strokeStyle = '#1e293b';
-    ctx.fillStyle = '#0f172a';
-    ctx.lineWidth = 1.1;
-    ctx.font = 'bold 10px sans-serif';
+      const host = templates[hostIdx];
+      const newCode = prefix + String(templates.length + 1).padStart(2, '0');
+      const inferredKind = (typeof inferRoomKindFromLabel === 'function')
+        ? inferRoomKindFromLabel(cr.name, 'living')
+        : 'living';
 
-    const isHoriz = Math.abs(y2 - y1) < 1;
-    if (isHoriz) {
-      const yy = y1 + offset;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1); ctx.lineTo(x1, yy + (offset < 0 ? -4 : 4));
-      ctx.moveTo(x2, y2); ctx.lineTo(x2, yy + (offset < 0 ? -4 : 4));
-      ctx.moveTo(x1, yy); ctx.lineTo(x2, yy);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x1 - 3, yy + 3); ctx.lineTo(x1 + 3, yy - 3);
-      ctx.moveTo(x2 - 3, yy + 3); ctx.lineTo(x2 + 3, yy - 3);
-      ctx.stroke();
-      const tw = ctx.measureText(label).width;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect((x1 + x2) / 2 - tw / 2 - 4, yy - 7, tw + 8, 14);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillText(label, (x1 + x2) / 2 - tw / 2, yy + 3.5);
-    } else {
-      const xx = x1 + offset;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1); ctx.lineTo(xx + (offset < 0 ? -4 : 4), y1);
-      ctx.moveTo(x2, y2); ctx.lineTo(xx + (offset < 0 ? -4 : 4), y2);
-      ctx.moveTo(xx, y1); ctx.lineTo(xx, y2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(xx - 3, y1 + 3); ctx.lineTo(xx + 3, y1 - 3);
-      ctx.moveTo(xx - 3, y2 + 3); ctx.lineTo(xx + 3, y2 - 3);
-      ctx.stroke();
-      ctx.translate(xx - 4, (y1 + y2) / 2);
-      ctx.rotate(-Math.PI / 2);
-      const tw = ctx.measureText(label).width;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-tw / 2 - 4, -7, tw + 8, 14);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillText(label, -tw / 2, 3.5);
-    }
-    ctx.restore();
+      if (host && host.w >= host.h) {
+        const halfW = Number((host.w * 0.5).toFixed(4));
+        host.w = halfW;
+        templates.push({
+          code: newCode,
+          name: cr.name,
+          zone: cr.zone || 'Ajouté',
+          kind: inferredKind,
+          x: Number((host.x + halfW).toFixed(4)),
+          y: host.y,
+          w: halfW,
+          h: host.h,
+          desc: cr.desc || ('Pièce ajoutée au niveau R+' + (floor - 1) + ' (' + pos + ')')
+        });
+      } else if (host) {
+        const halfH = Number((host.h * 0.5).toFixed(4));
+        host.h = halfH;
+        templates.push({
+          code: newCode,
+          name: cr.name,
+          zone: cr.zone || 'Ajouté',
+          kind: inferredKind,
+          x: host.x,
+          y: Number((host.y + halfH).toFixed(4)),
+          w: host.w,
+          h: halfH,
+          desc: cr.desc || ('Pièce ajoutée au niveau R+' + (floor - 1) + ' (' + pos + ')')
+        });
+      }
+    });
+
+    const rooms = templates.map((tpl) => {
+      const dimW = Number((tpl.w * bW).toFixed(2));
+      const dimD = Number((tpl.h * bD).toFixed(2));
+      const area = Number((dimW * dimD).toFixed(1));
+      return { ...tpl, dimW, dimD, area };
+    });
+
+    const totalArea = Number(rooms.reduce((s, r) => s + r.area, 0).toFixed(1));
+    return { bW, bD, floor, flCount, rooms, totalArea, typology: typo };
   }
 
   function drawStructuralAxes(ctx, mLeft, mTop, mPxW, mPxD, showPillars = true) {
@@ -5112,7 +5202,12 @@
     if (n.includes('cuisine') || n.includes('kitchen')) return 'kitchen';
     if (n.includes('chambre') || n.includes('suite') || n.includes('studio')) return 'bedroom';
     if (n.includes('bain') || n.includes('eau') || n.includes('wc') || n.includes('sanitaire') || n.includes('dressing') || n.includes('buanderie')) return 'bath';
-    if (n.includes('escalier') || n.includes('palier') || n.includes('hall') || n.includes('circulation')) return 'stairs';
+    if (n.includes('nef') || n.includes('stockage') || n.includes('rack') || n.includes('archive') || n.includes('réserve')) return 'warehouse';
+    if (n.includes('quai') || n.includes('expédition') || n.includes('atelier')) return 'loading_dock';
+    if (n.includes('open-space') || n.includes('classe') || n.includes('bureau') || n.includes('guichet') || n.includes('boutique') || n.includes('showroom') || n.includes('état civil')) return 'openspace';
+    if (n.includes('conférence') || n.includes('réunion') || n.includes('conseil') || n.includes('bibliothèque')) return 'meeting';
+    if (n.includes('accueil') || n.includes('réception') || n.includes('conciergerie') || n.includes('secrétariat')) return 'reception';
+    if (n.includes('escalier') || n.includes('palier') || n.includes('ascenseur') || n.includes('couloir') || n.includes('mail')) return 'stairs';
     return fallbackKind || 'living';
   }
 
@@ -5278,6 +5373,45 @@
           wheel.position.set(rx + wx, yBase + 0.34, rz + wz);
           grp.add(wheel);
         });
+      } else if (effectiveKind === 'openspace' || effectiveKind === 'office' || effectiveKind === 'reception') {
+        const deskCols = rw > 5 ? 2 : 1;
+        for (let c = 0; c < deskCols; c++) {
+          const dx = deskCols === 2 ? (c === 0 ? -rw * 0.22 : rw * 0.22) : 0;
+          const desk = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.8, rw * 0.38), 0.74, 0.85), lightWoodMat);
+          desk.position.set(rx + dx, yBase + 0.41, rz);
+          const chair1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.45), sofaMat);
+          chair1.position.set(rx + dx, yBase + 0.31, rz - 0.62);
+          const chair2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.45), sofaMat);
+          chair2.position.set(rx + dx, yBase + 0.31, rz + 0.62);
+          grp.add(desk, chair1, chair2);
+        }
+      } else if (effectiveKind === 'meeting') {
+        const mTable = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.6, rw * 0.62), 0.76, Math.min(1.25, rd * 0.42)), woodMat);
+        mTable.position.set(rx, yBase + 0.42, rz);
+        grp.add(mTable);
+        [-0.8, 0, 0.8].forEach((ox) => {
+          const cA = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.42), sofaMat);
+          cA.position.set(rx + ox, yBase + 0.3, rz - 0.8);
+          const cB = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.42), sofaMat);
+          cB.position.set(rx + ox, yBase + 0.3, rz + 0.8);
+          grp.add(cA, cB);
+        });
+      } else if (effectiveKind === 'warehouse' || effectiveKind === 'loading_dock' || effectiveKind === 'workshop') {
+        const rackCount = Math.max(2, Math.floor(rw / 2.6));
+        for (let rk = 0; rk < rackCount; rk++) {
+          const rkx = rx - rw * 0.34 + rk * (rw * 0.68 / Math.max(1, rackCount - 1));
+          const rack = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, rd * 0.68), sofaMat);
+          rack.position.set(rkx, yBase + 0.71, rz);
+          const pallet = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.45, rd * 0.55), lightWoodMat);
+          pallet.position.set(rkx, yBase + 0.95, rz);
+          grp.add(rack, pallet);
+        }
+      } else if (effectiveKind === 'porch') {
+        const lounge = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.8, rw * 0.45), 0.42, 0.85), lightWoodMat);
+        lounge.position.set(rx, yBase + 0.25, rz);
+        const lowTbl = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.34, 0.55), glassMat);
+        lowTbl.position.set(rx, yBase + 0.21, rz + 0.75);
+        grp.add(lounge, lowTbl);
       } else if (effectiveKind === 'stairs') {
         for (let s = 0; s < 8; s++) {
           const step = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.6, rw * 0.65), 0.2 * (s + 1), rd / 9), lightWoodMat);
@@ -5546,6 +5680,87 @@
     }
   }
   window.deleteProjectById = deleteProjectById;
+
+  (function initPreciseAddRoomModalEnhancer() {
+    if (window.__c360PreciseRoomModalReady) return;
+    window.__c360PreciseRoomModalReady = true;
+
+    function enhanceAddRoomModal() {
+      const modals = document.querySelectorAll('#modalOverlay, .fixed');
+      modals.forEach((modal) => {
+        if (!modal || modal.classList.contains('hidden')) return;
+        const txt = String(modal.textContent || '');
+        if (!txt.includes('Nouvelle pièce') && !txt.includes('Ajouter une pièce')) return;
+        if (modal.querySelector('#c360PreciseRoomFloorSelect')) return;
+
+        const proj = (typeof getProject === 'function') ? getProject() : null;
+        const zones = (proj && Array.isArray(proj.zones)) ? proj.zones : [];
+        const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { floors: 1 };
+        const flCount = Math.max(1, Number(mainZ.floors) || Number(proj && proj.floors) || 1);
+
+        const inputs = Array.from(modal.querySelectorAll('input, select'));
+        const lastField = inputs[inputs.length - 1];
+        if (!lastField || !lastField.parentElement) return;
+
+        const precisionBox = document.createElement('div');
+        precisionBox.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 p-2.5 rounded-xl bg-indigo-50/80 border border-indigo-200';
+        let floorOpts = '';
+        for (let f = 1; f <= flCount; f++) {
+          floorOpts += '<option value="' + f + '">Niveau R+' + (f - 1) + (f === 1 ? ' (Rez-de-chaussée)' : '') + '</option>';
+        }
+
+        precisionBox.innerHTML =
+          '<div>' +
+            '<label class="block text-[11px] font-bold text-indigo-900 mb-1">Étage / Niveau exact</label>' +
+            '<select id="c360PreciseRoomFloorSelect" class="w-full px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-white text-xs font-semibold">' + floorOpts + '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="block text-[11px] font-bold text-indigo-900 mb-1">Emplacement sur le plan</label>' +
+            '<select id="c360PreciseRoomSectorSelect" class="w-full px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-white text-xs font-semibold">' +
+              '<option value="SE">Sud-Est (Avant Droite)</option>' +
+              '<option value="SO">Sud-Ouest (Avant Gauche)</option>' +
+              '<option value="NE">Nord-Est (Arrière Droite)</option>' +
+              '<option value="NO">Nord-Ouest (Arrière Gauche)</option>' +
+              '<option value="CENTRE">Zone Centrale</option>' +
+            '</select>' +
+          '</div>';
+
+        lastField.parentElement.appendChild(precisionBox);
+
+        const saveBtn = Array.from(modal.querySelectorAll('button')).find(b => {
+          const t = String(b.textContent || '').trim().toLowerCase();
+          return t.includes('ajouter') || t.includes('enregistrer');
+        });
+
+        if (saveBtn) {
+          saveBtn.addEventListener('click', () => {
+            const chosenFloor = Number(document.getElementById('c360PreciseRoomFloorSelect')?.value || 1);
+            const chosenSector = String(document.getElementById('c360PreciseRoomSectorSelect')?.value || 'SE');
+            setTimeout(() => {
+              const pNow = (typeof getProject === 'function') ? getProject() : null;
+              const zNow = (pNow && Array.isArray(pNow.zones)) ? (pNow.zones.find(z => z.kind === 'ouvrage') || pNow.zones[0]) : null;
+              if (zNow && Array.isArray(zNow.rooms) && zNow.rooms.length > 0) {
+                const newest = zNow.rooms[zNow.rooms.length - 1];
+                newest.isUserAdded = true;
+                newest.floor = chosenFloor;
+                newest.sector = chosenSector;
+                if (typeof saveState === 'function') saveState();
+                if (typeof build3DSite === 'function') { try { build3DSite(); } catch (e) {} }
+                if (typeof populate3DRoomTourSelector === 'function') { try { populate3DRoomTourSelector(); } catch (e) {} }
+              }
+            }, 35);
+          }, true);
+        }
+      });
+    }
+
+    const obs = new MutationObserver(() => enhanceAddRoomModal());
+    if (document.body) {
+      obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
+    setInterval(enhanceAddRoomModal, 400);
+  })();
+
 
   (function initUniversalDeleteProjectButton() {
     if (window.__c360DeleteBtnObserverReady) return;
