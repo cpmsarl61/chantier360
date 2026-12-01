@@ -5948,9 +5948,10 @@
     }
     if (picked.openingColor) {
       proj.materials.openingColor = picked.openingColor;
+      proj.materials.trimColor = picked.openingColor;
       proj.materials.doorWindowColor = picked.openingColor;
       proj.materials.winColor = picked.openingColor;
-      if (mainZ) mainZ.openingColor = picked.openingColor;
+      if (mainZ) { mainZ.openingColor = picked.openingColor; mainZ.trimColor = picked.openingColor; }
     }
     if (picked.groundColor) proj.materials.groundColor = picked.groundColor;
     if (picked.slabColor) proj.materials.slabColor = picked.slabColor;
