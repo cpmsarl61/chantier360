@@ -4621,27 +4621,38 @@
       '</tbody></table></div>'
     ).join('');
 
+    const floorGroups3D = Array.from({ length: flCount }, (_, idx) => {
+      const fNum = idx + 1;
+      return {
+        floor: fNum,
+        items: interiorRoom3DViews.filter(v => v.floor === fNum)
+      };
+    });
+
     const physical3DViewsHtml = captured3DViews.length
-      ? '<div style="page-break-after:always;margin-bottom:12px">' +
+      ? '<div style="page-break-after:always;margin-bottom:10px">' +
         '<h2>Vues Physiques du Bâtiment Fini — Extérieur &amp; Coupe Intérieure Ouverte</h2>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px">' +
         exterior3DViews.map((v) =>
           '<div style="border:1px solid #94a3b8;border-radius:6px;padding:6px;background:#f8fafc">' +
           '<div style="font-size:10.5px;font-weight:700;margin-bottom:4px">' + esc(v.label) + '</div>' +
-          (v.img ? '<img src="' + v.img + '" style="max-height:175px;margin:0">' : '') +
+          (v.img ? '<img src="' + v.img + '" style="max-height:185px;margin:0">' : '') +
           '</div>'
         ).join('') +
-        '</div>' +
-        '<h2>Visite Intérieure Pièce par Pièce &amp; Compartiment par Compartiment (' + interiorRoom3DViews.length + ' compartiments)</h2>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
-        interiorRoom3DViews.map((v) =>
-          '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:5px;background:#ffffff;break-inside:avoid;page-break-inside:avoid;display:inline-block;width:100%;box-sizing:border-box">' +
-          '<div style="font-size:10px;font-weight:700;color:#0f172a;margin-bottom:2px">' + esc(v.label) + '</div>' +
-          (v.room ? '<div style="font-size:9px;color:#475569;margin-bottom:3px">' + v.room.dimW.toFixed(2) + 'm × ' + v.room.dimD.toFixed(2) + 'm · ' + esc(v.room.desc) + '</div>' : '') +
-          (v.img ? '<img src="' + v.img + '" style="max-height:140px;margin:0">' : '') +
-          '</div>'
-        ).join('') +
-        '</div></div>'
+        '</div></div>' +
+        floorGroups3D.map((fg) =>
+          '<div style="page-break-after:always;margin-bottom:10px">' +
+          '<h2>Visite Intérieure Pièce par Pièce — Niveau R+' + (fg.floor - 1) + ' (' + fg.items.length + ' pièces &amp; compartiments)</h2>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
+          fg.items.map((v) =>
+            '<div style="border:1px solid #cbd5e1;border-radius:6px;padding:5px;background:#ffffff;break-inside:avoid;page-break-inside:avoid">' +
+            '<div style="font-size:10px;font-weight:700;color:#0f172a;margin-bottom:2px">' + esc(v.label) + '</div>' +
+            (v.room ? '<div style="font-size:9px;color:#475569;margin-bottom:3px">' + v.room.dimW.toFixed(2) + 'm × ' + v.room.dimD.toFixed(2) + 'm · ' + esc(v.room.desc) + '</div>' : '') +
+            (v.img ? '<img src="' + v.img + '" style="max-height:145px;margin:0">' : '') +
+            '</div>'
+          ).join('') +
+          '</div></div>'
+        ).join('')
       : '';
 
     const evolutionGridHtml =
