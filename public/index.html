@@ -5089,6 +5089,112 @@
     if (curVal && Number(curVal) < stops.length) sel.value = curVal;
   }
 
+  
+  function buildInterior3DRoomsOverlay(proj, targetFloor, highlightRoomCode = null) {
+    if (typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
+    const oldGroup = scene.getObjectByName('__c360_interior_rooms_group');
+    if (oldGroup) scene.remove(oldGroup);
+
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || { x: 0, z: 0, w: 15, d: 11, floors: proj.floors || 1 };
+    const cx = Number(mainZ.x) || 0;
+    const cz = Number(mainZ.z) || 0;
+    const bW = Math.max(8, Number(mainZ.w) || 15);
+    const bD = Math.max(7, Number(mainZ.d) || 11);
+    const floorH = 3.2;
+    const yBase = (Math.max(1, targetFloor) - 1) * floorH + 0.16;
+
+    const layout = (typeof getDetailedFloorLayout === 'function')
+      ? getDetailedFloorLayout(proj, mainZ, targetFloor)
+      : { bW, bD, rooms: [] };
+    if (!layout.rooms.length) return;
+
+    const grp = new THREE.Group();
+    grp.name = '__c360_interior_rooms_group';
+
+    const roomColors = {
+      living: 0xdbeafe,
+      dining: 0xdcfce7,
+      kitchen: 0xffedd5,
+      bedroom: 0xede9fe,
+      bath: 0xcffafe,
+      stairs: 0xe2e8f0,
+      hall: 0xf1f5f9,
+      porch: 0xfef9c3,
+      garage: 0xe2e8f0,
+      office: 0xe0e7ff,
+      tech: 0xfee2e2
+    };
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.6 });
+    const sofaMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 });
+    const bedMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.7 });
+    const sanMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+
+    layout.rooms.forEach((rm) => {
+      const rw = rm.w * bW;
+      const rd = rm.h * bD;
+      const rx = cx - bW / 2 + (rm.x + rm.w / 2) * bW;
+      const rz = cz - bD / 2 + (rm.y + rm.h / 2) * bD;
+      const isSelected = highlightRoomCode && rm.code === highlightRoomCode;
+
+      // Sol coloré de la pièce (avec surbrillance si sélectionnée)
+      const floorGeo = new THREE.BoxGeometry(Math.max(0.4, rw - 0.14), 0.08, Math.max(0.4, rd - 0.14));
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: isSelected ? 0x38bdf8 : (roomColors[rm.kind] || 0xf8fafc),
+        emissive: isSelected ? 0x0284c7 : 0x000000,
+        emissiveIntensity: isSelected ? 0.25 : 0,
+        roughness: 0.65
+      });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.position.set(rx, yBase, rz);
+      grp.add(floorMesh);
+
+      // Cloisons intérieures à mi-hauteur (1.45 m) pour voir clairement chaque compartiment
+      const wh = 1.45;
+      const wt = 0.14;
+      const wN = new THREE.Mesh(new THREE.BoxGeometry(rw, wh, wt), wallMat);
+      wN.position.set(rx, yBase + wh / 2, rz - rd / 2);
+      const wS = new THREE.Mesh(new THREE.BoxGeometry(rw, wh, wt), wallMat);
+      wS.position.set(rx, yBase + wh / 2, rz + rd / 2);
+      const wW = new THREE.Mesh(new THREE.BoxGeometry(wt, wh, rd), wallMat);
+      wW.position.set(rx - rw / 2, yBase + wh / 2, rz);
+      const wE = new THREE.Mesh(new THREE.BoxGeometry(wt, wh, rd), wallMat);
+      wE.position.set(rx + rw / 2, yBase + wh / 2, rz);
+      grp.add(wN, wS, wW, wE);
+
+      // Mobilier 3D représentatif selon la fonction de la pièce
+      if (rm.kind === 'bedroom') {
+        const bed = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.9, rw * 0.52), 0.52, Math.min(2.1, rd * 0.52)), bedMat);
+        bed.position.set(rx, yBase + 0.3, rz);
+        grp.add(bed);
+      } else if (rm.kind === 'living') {
+        const sofa = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.4, rw * 0.58), 0.65, 0.9), sofaMat);
+        sofa.position.set(rx, yBase + 0.36, rz - rd * 0.15);
+        const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 0.7), woodMat);
+        table.position.set(rx, yBase + 0.24, rz + rd * 0.16);
+        grp.add(sofa, table);
+      } else if (rm.kind === 'dining' || rm.kind === 'kitchen') {
+        const island = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.0, rw * 0.52), 0.85, Math.min(1.1, rd * 0.42)), woodMat);
+        island.position.set(rx, yBase + 0.46, rz);
+        grp.add(island);
+      } else if (rm.kind === 'bath') {
+        const tub = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.5, rw * 0.55), 0.55, 0.75), sanMat);
+        tub.position.set(rx, yBase + 0.32, rz);
+        grp.add(tub);
+      } else if (rm.kind === 'stairs') {
+        for (let s = 0; s < 7; s++) {
+          const step = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.6, rw * 0.65), 0.22 * (s + 1), rd / 8), woodMat);
+          step.position.set(rx, yBase + 0.11 * (s + 1), rz - rd * 0.35 + (s * rd * 0.1));
+          grp.add(step);
+        }
+      }
+    });
+
+    scene.add(grp);
+  }
+
   function applyOpenInteriorCutState(proj, isExterior, targetFloor) {
     if (typeof state === 'undefined' || !state.view3D) return;
     const zones = Array.isArray(proj.zones) ? proj.zones : [];
@@ -5123,15 +5229,22 @@
 
     // Masquer explicitement toute toiture ou dalle supérieure au-dessus de l'étage visité
     if (!stop.isExterior && typeof scene !== 'undefined' && scene) {
-      const maxVisibleY = (stop.floor - 1) * 3.2 + 2.65;
-      scene.traverse((obj) => {
-        if (obj.isMesh && obj.position) {
-          const worldPos = new THREE.Vector3();
-          obj.getWorldPosition(worldPos);
-          const nm = String(obj.name || '').toLowerCase();
-          if (nm.includes('roof') || nm.includes('toit') || worldPos.y > maxVisibleY + 1.1) {
-            obj.visible = false;
+      const floorSoleY = (stop.floor - 1) * 3.2;
+        scene.traverse((obj) => {
+          if (obj.isMesh && obj.position) {
+            const worldPos = new THREE.Vector3();
+            obj.getWorldPosition(worldPos);
+            const nm = String(obj.name || '').toLowerCase();
+            // Masquer la toiture, les planchers supérieurs et les murs hauts qui cachent l'intérieur
+            if (nm.includes('roof') || nm.includes('toit') || worldPos.y > floorSoleY + 1.55) {
+              obj.visible = false;
+              if (typeof hiddenObjs !== 'undefined') hiddenObjs.push(obj);
+            }
           }
+        });
+        if (typeof buildInterior3DRoomsOverlay === 'function') {
+          buildInterior3DRoomsOverlay(proj, stop.floor, stop.room ? stop.room.code : null);
+        }
         }
       });
     }
@@ -5154,6 +5267,10 @@
       }
     }
 
+    if (stop.isExterior && typeof scene !== 'undefined' && scene) {
+      const ov = scene.getObjectByName('__c360_interior_rooms_group');
+      if (ov) scene.remove(ov);
+    }
     if (typeof toast === 'function') {
       toast(stop.isExterior ? 'Vue extérieure complète du bâtiment fini.' : 'Intérieur — ' + stop.label);
     }
@@ -5191,16 +5308,22 @@
       // Ouvrir réellement le toit et les dalles supérieures pour voir l'intérieur des pièces
       const hiddenObjs = [];
       if (!stop.isExterior) {
-        const maxVisibleY = (stop.floor - 1) * 3.2 + 2.65;
+        const floorSoleY = (stop.floor - 1) * 3.2;
         scene.traverse((obj) => {
-          if (obj.isMesh && obj.visible) {
+          if (obj.isMesh && obj.position) {
             const worldPos = new THREE.Vector3();
             obj.getWorldPosition(worldPos);
             const nm = String(obj.name || '').toLowerCase();
-            if (nm.includes('roof') || nm.includes('toit') || worldPos.y > maxVisibleY + 1.1) {
+            // Masquer la toiture, les planchers supérieurs et les murs hauts qui cachent l'intérieur
+            if (nm.includes('roof') || nm.includes('toit') || worldPos.y > floorSoleY + 1.55) {
               obj.visible = false;
-              hiddenObjs.push(obj);
+              if (typeof hiddenObjs !== 'undefined') hiddenObjs.push(obj);
             }
+          }
+        });
+        if (typeof buildInterior3DRoomsOverlay === 'function') {
+          buildInterior3DRoomsOverlay(proj, stop.floor, stop.room ? stop.room.code : null);
+        }
           }
         });
       }
@@ -5222,6 +5345,10 @@
       const dataUrl = renderer.domElement.toDataURL('image/jpeg', 0.88);
 
       hiddenObjs.forEach((o) => { o.visible = true; });
+      if (typeof scene !== 'undefined' && scene) {
+        const ov = scene.getObjectByName('__c360_interior_rooms_group');
+        if (ov) scene.remove(ov);
+      }
       renderer.setSize(prevSize.x || 800, prevSize.y || 500, false);
       camera.aspect = prevAspect;
       camera.updateProjectionMatrix();
