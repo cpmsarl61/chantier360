@@ -5919,7 +5919,43 @@
     }
   }
 
-  // Synchroniser aussi lors de l'événement 'input' (déplacement en direct dans le sélecteur de couleur) et 'change'
+  // Mémoriser et persister les 5 couleurs choisies avant ET après le clic sur "Enregistrer"
+  window.__c360PendingMaterialColors = null;
+
+  function syncModalColorsToProject(proj, colorInputs) {
+    if (!proj || !colorInputs || colorInputs.length < 3) return;
+    proj.materials = proj.materials || {};
+    const zones = Array.isArray(proj.zones) ? proj.zones : [];
+    const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
+
+    const picked = {
+      roofColor: colorInputs[0] ? colorInputs[0].value : null,
+      wallColor: colorInputs[1] ? colorInputs[1].value : null,
+      openingColor: colorInputs[2] ? colorInputs[2].value : null,
+      groundColor: colorInputs[3] ? colorInputs[3].value : null,
+      slabColor: colorInputs[4] ? colorInputs[4].value : null
+    };
+    window.__c360PendingMaterialColors = picked;
+
+    if (picked.roofColor) {
+      proj.materials.roofColor = picked.roofColor;
+      if (mainZ) mainZ.roofColor = picked.roofColor;
+    }
+    if (picked.wallColor) {
+      proj.materials.wallColor = picked.wallColor;
+      proj.materials.facadeColor = picked.wallColor;
+      if (mainZ) mainZ.wallColor = picked.wallColor;
+    }
+    if (picked.openingColor) {
+      proj.materials.openingColor = picked.openingColor;
+      proj.materials.doorWindowColor = picked.openingColor;
+      proj.materials.winColor = picked.openingColor;
+      if (mainZ) mainZ.openingColor = picked.openingColor;
+    }
+    if (picked.groundColor) proj.materials.groundColor = picked.groundColor;
+    if (picked.slabColor) proj.materials.slabColor = picked.slabColor;
+  }
+
   ['input', 'change'].forEach((evtType) => {
     document.addEventListener(evtType, (ev) => {
       const inp = ev.target;
@@ -5928,32 +5964,49 @@
       if (!modalRoot || !String(modalRoot.textContent || '').includes('Peinture murs')) return;
       const colorInputs = Array.from(modalRoot.querySelectorAll('input[type="color"]'));
       const proj = (typeof getProject === 'function') ? getProject() : null;
-      if (!proj || colorInputs.length < 3) return;
+      if (!proj) return;
 
-      proj.materials = proj.materials || {};
-      const zones = Array.isArray(proj.zones) ? proj.zones : [];
-      const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
-
-      if (colorInputs[0]) {
-        proj.materials.roofColor = colorInputs[0].value;
-        if (mainZ) mainZ.roofColor = colorInputs[0].value;
-      }
-      if (colorInputs[1]) {
-        proj.materials.wallColor = colorInputs[1].value;
-        if (mainZ) mainZ.wallColor = colorInputs[1].value;
-      }
-      if (colorInputs[2]) {
-        proj.materials.openingColor = colorInputs[2].value;
-        proj.materials.doorWindowColor = colorInputs[2].value;
-        if (mainZ) mainZ.openingColor = colorInputs[2].value;
-      }
-      if (colorInputs[3]) proj.materials.groundColor = colorInputs[3].value;
-      if (colorInputs[4]) proj.materials.slabColor = colorInputs[4].value;
-
+      syncModalColorsToProject(proj, colorInputs);
       if (evtType === 'change' && typeof saveState === 'function') saveState();
       applyProjectMaterialsTo3DScene(proj);
     }, true);
   });
+
+  // Intercepter le clic sur le bouton "Enregistrer" de la modale Matériaux pour empêcher l'écrasement des couleurs
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target && ev.target.closest('button');
+    if (!btn) return;
+    const modalRoot = btn.closest('#modalOverlay, .fixed');
+    if (!modalRoot || !String(modalRoot.textContent || '').includes('Peinture murs')) return;
+    const btnTxt = String(btn.textContent || '').trim().toLowerCase();
+    if (!btnTxt.includes('enregistrer')) return;
+
+    const colorInputs = Array.from(modalRoot.querySelectorAll('input[type="color"]'));
+    const proj = (typeof getProject === 'function') ? getProject() : null;
+    if (!proj) return;
+
+    syncModalColorsToProject(proj, colorInputs);
+
+    // Réappliquer juste après l'exécution du gestionnaire original d'enregistrement
+    setTimeout(() => {
+      const pAfter = (typeof getProject === 'function') ? getProject() : proj;
+      if (pAfter && window.__c360PendingMaterialColors) {
+        const c = window.__c360PendingMaterialColors;
+        pAfter.materials = pAfter.materials || {};
+        const zones = Array.isArray(pAfter.zones) ? pAfter.zones : [];
+        const mainZ = zones.find(z => z.kind === 'ouvrage') || zones[0] || null;
+        if (c.roofColor) { pAfter.materials.roofColor = c.roofColor; if (mainZ) mainZ.roofColor = c.roofColor; }
+        if (c.wallColor) { pAfter.materials.wallColor = c.wallColor; pAfter.materials.facadeColor = c.wallColor; if (mainZ) mainZ.wallColor = c.wallColor; }
+        if (c.openingColor) { pAfter.materials.openingColor = c.openingColor; pAfter.materials.doorWindowColor = c.openingColor; if (mainZ) mainZ.openingColor = c.openingColor; }
+        if (c.groundColor) pAfter.materials.groundColor = c.groundColor;
+        if (c.slabColor) pAfter.materials.slabColor = c.slabColor;
+
+        if (typeof saveState === 'function') saveState();
+        if (typeof syncToCloudIfEnabled === 'function') { try { syncToCloudIfEnabled(); } catch (e) {} }
+        applyProjectMaterialsTo3DScene(pAfter);
+      }
+    }, 30);
+  }, true);
   window.applyProjectMaterialsTo3DScene = applyProjectMaterialsTo3DScene;
 
   function openMaterialsModal() {
