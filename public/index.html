@@ -4174,10 +4174,14 @@
     });
 
     const rooms = templates.map((tpl) => {
-      const dimW = Number((tpl.w * bW).toFixed(2));
-      const dimD = Number((tpl.h * bD).toFixed(2));
+      const safeW = Math.max(0.08, Number(tpl.w) || 0.25);
+      const safeH = Math.max(0.08, Number(tpl.h) || 0.25);
+      const safeX = Math.max(0, Math.min(1 - safeW, Number(tpl.x) || 0));
+      const safeY = Math.max(0, Math.min(1 - safeH, Number(tpl.y) || 0));
+      const dimW = Number((safeW * bW).toFixed(2));
+      const dimD = Number((safeH * bD).toFixed(2));
       const area = Number((dimW * dimD).toFixed(1));
-      return { ...tpl, dimW, dimD, area };
+      return { ...tpl, x: safeX, y: safeY, w: safeW, h: safeH, dimW, dimD, area };
     });
 
     const totalArea = Number(rooms.reduce((s, r) => s + r.area, 0).toFixed(1));
@@ -5163,7 +5167,7 @@
         // Caméra plongeante dégagée au-dessus de la pièce ouverte (toit et planchers supérieurs retirés)
         stops.push({
           id: 'rm_' + f + '_' + rm.code,
-          label: 'R+' + (f - 1) + ' · ' + rm.code + ' — ' + rm.name + ' (' + rm.areaM2.toFixed(1) + ' m²)',
+          label: 'R+' + (f - 1) + ' · ' + rm.code + ' — ' + rm.name + ' (' + (Number(rm.areaM2) || 0).toFixed(1) + ' m²)',
           floor: f,
           isExterior: false,
           room: rm,
