@@ -5245,17 +5245,11 @@
         if (typeof buildInterior3DRoomsOverlay === 'function') {
           buildInterior3DRoomsOverlay(proj, stop.floor, stop.room ? stop.room.code : null);
         }
-        }
-      });
     }
 
     if (typeof camera !== 'undefined' && camera && camera.position) {
       if (typeof camera.fov !== 'undefined') {
-        camera.fov = stop.isExterior ? 45 : 82;
-        camera.updateProjectionMatrix();
-      }
-      if (typeof camera.fov !== 'undefined') {
-        camera.fov = stop.isExterior ? 45 : 68;
+        camera.fov = stop.isExterior ? 45 : 75;
         camera.updateProjectionMatrix();
       }
       camera.position.set(stop.camPos.x, stop.camPos.y, stop.camPos.z);
