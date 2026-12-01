@@ -5480,6 +5480,34 @@
 
   window.captureAllBuilding3DViews = captureAllBuilding3DViews;
 // --- FIN MODULE CAPTURE VUES 3D EXTERIEUR & PIECE PAR PIECE POUR PLAN & PDF ---
+  
+  function deleteProjectById(projectId) {
+    if (typeof state === 'undefined' || !state) return;
+    const list = Array.isArray(state.projects) ? state.projects : [];
+    const idx = list.findIndex(p => p.id === projectId);
+    if (idx === -1) return;
+
+    const removed = list[idx];
+    list.splice(idx, 1);
+
+    if (state.currentProjectId === projectId) {
+      state.currentProjectId = list.length > 0 ? list[0].id : null;
+    }
+
+    if (typeof saveState === 'function') saveState();
+    if (typeof syncToCloudIfEnabled === 'function') {
+      try { syncToCloudIfEnabled(); } catch (e) {}
+    }
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof build3DSite === 'function') {
+      try { build3DSite(); } catch (e) {}
+    }
+    if (typeof toast === 'function') {
+      toast('Chantier « ' + (removed.name || projectId) + ' » supprimé avec succès.');
+    }
+  }
+  window.deleteProjectById = deleteProjectById;
+
   function openProjectModal(isEdit = false) {
     const p = isEdit ? getProject() : {
       code: 'C360-00' + (getCompany().projects.length + 1),
@@ -5609,7 +5637,50 @@
       '</div>';
 
     showModal(isEdit ? 'Modifier le chantier' : 'Nouveau chantier détaillé', formBody, (v) => {
-      if (!String(v.name || '').trim()) { toast('Veuillez saisir un nom de projet.', 'error'); return false; }
+      if (!String(v.name || '').trim()) { toast('Veuillez saisir un nom de projet.', 'error');
+    setTimeout(() => {
+      if (!isEdit) return;
+      const proj = (typeof getProject === 'function') ? getProject() : null;
+      const modalContent = document.getElementById('modalContent');
+      if (!proj || !modalContent || document.getElementById('zoneDeleteProjectBox')) return;
+
+      const box = document.createElement('div');
+      box.id = 'zoneDeleteProjectBox';
+      box.className = 'mt-3 pt-3 border-t border-rose-200 flex flex-wrap items-center justify-between gap-2';
+      box.innerHTML =
+        '<span class="text-[11px] text-slate-500">Suppression définitive de ce chantier et de sa maquette</span>' +
+        '<div id="delProjActions" class="flex items-center gap-2">' +
+          '<button type="button" id="btnAskDeleteProject" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">Supprimer le chantier</button>' +
+        '</div>';
+      modalContent.appendChild(box);
+
+      const btnAsk = document.getElementById('btnAskDeleteProject');
+      const actionsDiv = document.getElementById('delProjActions');
+      if (btnAsk && actionsDiv) {
+        btnAsk.onclick = () => {
+          actionsDiv.innerHTML =
+            '<span class="text-xs font-bold text-rose-700">Confirmer la suppression ?</span>' +
+            '<button type="button" id="btnCancelDelProj" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Non</button>' +
+            '<button type="button" id="btnConfirmDelProj" class="px-3 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold">Oui, supprimer</button>';
+
+          const bCancel = document.getElementById('btnCancelDelProj');
+          const bConfirm = document.getElementById('btnConfirmDelProj');
+          if (bCancel) {
+            bCancel.onclick = () => {
+              box.remove();
+              openProjectModal(true);
+            };
+          }
+          if (bConfirm) {
+            bConfirm.onclick = () => {
+              const overlay = document.getElementById('modalOverlay') || modalContent.closest('.fixed');
+              if (overlay) overlay.classList.add('hidden');
+              deleteProjectById(proj.id);
+            };
+          }
+        };
+      }
+    }, 15); return false; }
       const refFonciere = [v.sc_lotissement && ('Lot. ' + v.sc_lotissement), v.sc_parcelNumber && ('Parcelle ' + v.sc_parcelNumber)].filter(Boolean).join(', ');
       if (refFonciere) v.location = [v.location, refFonciere].filter(Boolean).join(' — ');
 
