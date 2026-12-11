@@ -4414,7 +4414,7 @@
     ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
     ctx.lineWidth = 1.1;
 
-    if (effectiveKind === 'stairs' && evolutionPct >= 35) {
+    if (_effKind === 'stairs' && evolutionPct >= 35) {
       const pad = 8;
       const sx = rx + pad, sy = ry + pad, sw = Math.max(24, rw - pad * 2), sh = Math.max(28, rd - pad * 2);
       ctx.strokeRect(sx, sy, sw, sh);
@@ -4450,7 +4450,7 @@
     if (evolutionPct >= 88) {
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 1.1;
-      if (effectiveKind === 'bedroom') {
+      if (_effKind === 'bedroom') {
         const bw = Math.min(rw * 0.44, 52);
         const bh = Math.min(rd * 0.40, 40);
         const bx = rx + rw - bw - 10;
@@ -4460,7 +4460,7 @@
         ctx.strokeRect(bx + bw - 11, by + 3, 8, bh / 2 - 5);
         ctx.strokeRect(bx + bw - 11, by + bh / 2 + 2, 8, bh / 2 - 5);
         ctx.strokeRect(rx + 8, ry + rd - 15, Math.min(rw * 0.44, 46), 8);
-      } else if (effectiveKind === 'living') {
+      } else if (_effKind === 'living') {
         const sw = Math.min(rw * 0.46, 62);
         const sh = Math.min(rd * 0.34, 38);
         const sx = rx + 12;
@@ -4468,24 +4468,24 @@
         ctx.strokeRect(sx, sy + sh - 12, sw, 12);
         ctx.strokeRect(sx, sy, 12, sh);
         ctx.strokeRect(sx + 18, sy + 5, Math.max(16, sw - 26), Math.max(12, sh - 20));
-      } else if (effectiveKind === 'dining') {
+      } else if (_effKind === 'dining') {
         const tw = Math.min(rw * 0.42, 48);
         const th = Math.min(rd * 0.34, 26);
         const tx = rx + (rw - tw) / 2;
         const ty = ry + rd - th - 14;
         ctx.strokeRect(tx, ty, tw, th);
         ctx.fillRect(tx, ty, tw, th);
-      } else if (effectiveKind === 'kitchen') {
+      } else if (_effKind === 'kitchen') {
         ctx.strokeRect(rx + 5, ry + 5, rw - 10, 11);
         ctx.strokeRect(rx + 5, ry + 16, 11, Math.min(rd - 24, 38));
         if (rw > 64 && rd > 54) {
           ctx.strokeRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
           ctx.fillRect(rx + rw * 0.35, ry + rd * 0.56, rw * 0.45, 13);
         }
-      } else if (effectiveKind === 'bath') {
+      } else if (_effKind === 'bath') {
         ctx.strokeRect(rx + 6, ry + rd - 24, Math.min(28, rw * 0.35), 18);
         ctx.beginPath(); ctx.arc(rx + rw - 14, ry + rd - 14, 5, 0, Math.PI * 2); ctx.stroke();
-      } else if (effectiveKind === 'garage') {
+      } else if (_effKind === 'garage') {
         const vw = Math.min(rw * 0.54, 44);
         const vh = Math.min(rd * 0.54, 72);
         const vx = rx + (rw - vw) / 2;
@@ -4635,7 +4635,7 @@
     };
 
     layout.rooms.forEach((rm) => {
-      const effectiveKind = inferRoomKindFromLabel(rm.name, rm.kind);
+      const _effKind = inferRoomKindFromLabel(rm.name, rm.kind);
       const rx = mLeft + rm.x * mPxW;
       const ry = mTop + rm.y * mPxD;
       const rw = rm.w * mPxW;
@@ -5382,7 +5382,7 @@
     return fallbackKind || 'living';
   }
 
-  function buildInterior3DRoomsOverlay(proj, targetFloor, highlightRoomCode = null) {
+  function buildInterior3DRoomsOverlay(proj, targetFloor, highlightRoomCode = null) {const _effKind=(typeof effectiveKind!=="undefined"&&_effKind)||(typeof kind!=="undefined"&&kind)||(typeof roomKind!=="undefined"&&roomKind)||"room";
     if (typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
     const oldGroup = scene.getObjectByName('__c360_interior_rooms_group');
     if (oldGroup) scene.remove(oldGroup);
@@ -5440,7 +5440,7 @@
       // Sol texturé / carrelage de la pièce
       const floorGeo = new THREE.BoxGeometry(Math.max(0.4, rw - 0.12), 0.08, Math.max(0.4, rd - 0.12));
       const floorMat = new THREE.MeshStandardMaterial({
-        color: isSelected ? 0xe0f2fe : (roomColors[effectiveKind] || 0xf8fafc),
+        color: isSelected ? 0xe0f2fe : (roomColors[_effKind] || 0xf8fafc),
         emissive: isSelected ? 0x0284c7 : 0x000000,
         emissiveIntensity: isSelected ? 0.14 : 0,
         roughness: 0.6
@@ -5463,7 +5463,7 @@
       grp.add(wN, wS, wW, wE);
 
       // Mobilier 3D réaliste par type de pièce
-      if (effectiveKind === 'bedroom') {
+      if (_effKind === 'bedroom') {
         const bw = Math.min(1.85, rw * 0.48);
         const bd = Math.min(2.1, rd * 0.52);
         // Cadre bois + tête de lit
@@ -5481,7 +5481,7 @@
         const p2 = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.36, 0.12, 0.36), sheetMat);
         p2.position.set(rx + bw * 0.24, yBase + 0.5, rz - bd * 0.32);
         grp.add(frame, head, mattress, duvet, p1, p2);
-      } else if (effectiveKind === 'living') {
+      } else if (_effKind === 'living') {
         // Canapé d'angle en L + coussins + table basse vitrée
         const sw = Math.min(2.4, rw * 0.55);
         const sofaMain = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.42, 0.85), sofaMat);
@@ -5497,7 +5497,7 @@
         const coffeeTable = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.34, 0.65), glassMat);
         coffeeTable.position.set(rx + 0.2, yBase + 0.21, rz + rd * 0.18);
         grp.add(sofaMain, sofaBack, sofaSide, c1, c2, coffeeTable);
-      } else if (effectiveKind === 'dining') {
+      } else if (_effKind === 'dining') {
         // Table de repas + 6 chaises
         const tw = Math.min(1.9, rw * 0.52);
         const td = Math.min(1.05, rd * 0.45);
@@ -5513,7 +5513,7 @@
           ch2.position.set(rx + dx, yBase + 0.26, rz + td / 2 + 0.22);
           grp.add(ch1, ch2);
         });
-      } else if (effectiveKind === 'kitchen') {
+      } else if (_effKind === 'kitchen') {
         // Comptoir mural + îlot central avec plan quartz blanc
         const counter = new THREE.Mesh(new THREE.BoxGeometry(rw * 0.75, 0.85, 0.6), lightWoodMat);
         counter.position.set(rx, yBase + 0.46, rz - rd * 0.3);
@@ -5522,7 +5522,7 @@
         const islandTop = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.9, rw * 0.54), 0.07, 0.85), sanMat);
         islandTop.position.set(rx, yBase + 0.89, rz + rd * 0.14);
         grp.add(counter, islandBase, islandTop);
-      } else if (effectiveKind === 'bath') {
+      } else if (_effKind === 'bath') {
         // Baignoire/Douche + Meuble vasque
         const tub = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.6, rw * 0.55), 0.55, 0.75), sanMat);
         tub.position.set(rx - rw * 0.14, yBase + 0.31, rz - rd * 0.16);
@@ -5531,7 +5531,7 @@
         const basin = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 0.5), sanMat);
         basin.position.set(rx + rw * 0.2, yBase + 0.85, rz + rd * 0.2);
         grp.add(tub, vanity, basin);
-      } else if (effectiveKind === 'garage') {
+      } else if (_effKind === 'garage') {
         // Véhicule 3D complet (carrosserie, habitacle vitré et 4 roues)
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.65, 3.6), carMat);
         body.position.set(rx, yBase + 0.52, rz);
@@ -5544,7 +5544,7 @@
           wheel.position.set(rx + wx, yBase + 0.34, rz + wz);
           grp.add(wheel);
         });
-      } else if (effectiveKind === 'openspace' || effectiveKind === 'office' || effectiveKind === 'reception') {
+      } else if (_effKind === 'openspace' || _effKind === 'office' || _effKind === 'reception') {
         const deskCols = rw > 5 ? 2 : 1;
         for (let c = 0; c < deskCols; c++) {
           const dx = deskCols === 2 ? (c === 0 ? -rw * 0.22 : rw * 0.22) : 0;
@@ -5556,7 +5556,7 @@
           chair2.position.set(rx + dx, yBase + 0.31, rz + 0.62);
           grp.add(desk, chair1, chair2);
         }
-      } else if (effectiveKind === 'meeting') {
+      } else if (_effKind === 'meeting') {
         const mTable = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.6, rw * 0.62), 0.76, Math.min(1.25, rd * 0.42)), woodMat);
         mTable.position.set(rx, yBase + 0.42, rz);
         grp.add(mTable);
@@ -5567,7 +5567,7 @@
           cB.position.set(rx + ox, yBase + 0.3, rz + 0.8);
           grp.add(cA, cB);
         });
-      } else if (effectiveKind === 'warehouse' || effectiveKind === 'loading_dock' || effectiveKind === 'workshop') {
+      } else if (_effKind === 'warehouse' || _effKind === 'loading_dock' || _effKind === 'workshop') {
         const rackCount = Math.max(2, Math.floor(rw / 2.6));
         for (let rk = 0; rk < rackCount; rk++) {
           const rkx = rx - rw * 0.34 + rk * (rw * 0.68 / Math.max(1, rackCount - 1));
@@ -5577,13 +5577,13 @@
           pallet.position.set(rkx, yBase + 0.95, rz);
           grp.add(rack, pallet);
         }
-      } else if (effectiveKind === 'porch') {
+      } else if (_effKind === 'porch') {
         const lounge = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.8, rw * 0.45), 0.42, 0.85), lightWoodMat);
         lounge.position.set(rx, yBase + 0.25, rz);
         const lowTbl = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.34, 0.55), glassMat);
         lowTbl.position.set(rx, yBase + 0.21, rz + 0.75);
         grp.add(lounge, lowTbl);
-      } else if (effectiveKind === 'stairs') {
+      } else if (_effKind === 'stairs') {
         for (let s = 0; s < 8; s++) {
           const step = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.6, rw * 0.65), 0.2 * (s + 1), rd / 9), lightWoodMat);
           step.position.set(rx, yBase + 0.1 * (s + 1), rz - rd * 0.36 + (s * rd * 0.09));
@@ -7107,7 +7107,7 @@
 
     renderAll();
   };
-  </script>
+  </script><script>(function(){if(window._suGlobalsHook)return;window._suGlobalsHook=1;setInterval(function(){try{if(typeof camera!=="undefined"&&camera)window.camera=camera;if(typeof scene!=="undefined"&&scene)window.scene=scene;if(typeof controls!=="undefined"&&controls)window.controls=controls;if(typeof renderer!=="undefined"&&renderer)window.renderer=renderer;}catch(e){}},500);})();</script>
 </body>
 <script src="/sketchup-bim.js"></script>
 <div id="sketchupPlanBar" style="position:fixed;bottom:12px;right:12px;z-index:50;background:rgba(15,23,42,0.92);color:#f8fafc;padding:10px 12px;border-radius:12px;font-size:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:440px;box-shadow:0 8px 24px rgba(0,0,0,0.35)"><strong style="width:100%"><span style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px"><span>Plans &amp; Édition 3D</span><button id="suCollapseBar" type="button" style="background:#475569;color:#fff;border:0;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:11px">Réduire</button></span></strong><input id="suPlanName" placeholder="Nom du plan" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 8px;width:130px"><button id="suSavePlan" type="button" style="background:#0284c7;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Sauver plan</button><button id="suDupPlan" type="button" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Dupliquer</button><button id="suRenamePlan" type="button" style="background:#0369a1;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Renommer</button><button id="suDelPlan" type="button" style="background:#9f1239;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Suppr. plan</button><select id="suPlanList" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px"><option value="">-- Ouvrir un plan --</option></select><button id="suOpenPlan" type="button" style="background:#0f766e;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Ouvrir</button><button id="suUndoPlan" type="button" style="background:#b45309;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Annuler</button><select id="suRoofStyle" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px"><option value="terrasse">Terrasse</option><option value="2_pentes">2 pentes</option><option value="3_pentes">3 pentes</option><option value="4_pentes">4 pentes</option><option value="mansart">Mansart</option><option value="metallique">Métallique</option><option value="chinois">Chinois</option><option value="americain">Américain</option><option value="correen">Corréen</option></select><button id="suApplyRoof" type="button" style="background:#4f46e5;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Toiture</button><button id="suToggleDrag" type="button" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Glisser 3D: OFF</button><button id="suWalkBtn" type="button" title="Visite intérieure (Flèches / ZQSD + Souris, Échap pour quitter)" style="background:#0d9488;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Visite intérieure</button><select id="suWalkFloor" title="Étage visite intérieure" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px"><option value="0">RDC</option><option value="1">R+1</option><option value="2">R+2</option></select><input id="suRotDeg" type="number" step="15" value="90" title="Angle (degres)" style="width:52px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><button id="suRotateBtn" type="button" style="background:#0891b2;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Pivoter</button><button id="suExportJson" type="button" style="background:#0f766e;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Export JSON</button><button id="suImportJson" type="button" style="background:#0369a1;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Importer JSON</button><button id="suResetPlan" type="button" style="background:#9a3412;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Réinitialiser le plan</button><input id="suImportFile" type="file" accept=".json,application/json" style="display:none"><select id="suGridStep" title="Grille aimantation" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px"><option value="0.5">Grille 0.5m</option><option value="0.25">Grille 0.25m</option><option value="1">Grille 1m</option><option value="0.1">Grille 0.1m</option></select><div id="suDimBox" style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid #334155;padding-top:6px;margin-top:2px"><span style="color:#94a3b8">Zone (m):</span><input id="suZoneW" type="number" step="0.5" placeholder="Larg." style="width:56px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><input id="suZoneD" type="number" step="0.5" placeholder="Prof." style="width:56px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><input id="suZoneX" type="number" step="0.5" placeholder="X" style="width:52px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><input id="suZoneZ" type="number" step="0.5" placeholder="Z" style="width:52px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><button id="suApplyZone" type="button" style="background:#059669;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer">Appliquer zone</button><span style="width:100%;color:#94a3b8">Pièce:</span><select id="suRoomSel" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 6px;max-width:120px"><option value="">-- Pièce --</option></select><input id="suRoomName" placeholder="Nom" style="width:82px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><input id="suRoomDx" type="number" step="0.25" placeholder="dX" style="width:48px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><input id="suRoomDz" type="number" step="0.25" placeholder="dZ" style="width:48px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><input id="suRoomW" type="number" step="0.25" placeholder="Larg." style="width:52px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><input id="suRoomD" type="number" step="0.25" placeholder="Prof." style="width:52px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:3px 5px"><button id="suApplyRoom" type="button" style="background:#7c3aed;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer">Appliquer pièce</button><button id="suAddRoom" type="button" style="background:#15803d;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer">+ Pièce</button><button id="suDelRoom" type="button" style="background:#be123c;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer">Suppr. pièce</button><span id="suAreaSummary" style="width:100%;color:#cbd5e1;font-size:11px;border-top:1px solid #334155;padding-top:5px">Surfaces: --</span></div></div>
